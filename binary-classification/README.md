@@ -25,6 +25,18 @@ In both modes, drag the threshold line to see how the results change. The app sh
 - Precision-recall curve
 - Metrics by threshold
 
+The controls sit in three tabs below the confusion matrix: **Inputs**, **Threshold** and **Plotted metrics**. On large screens, the page fits the window without scrolling.
+
+The **Threshold** tab suggests a threshold with one of five strategies from tutorial Part 5:
+
+- **Lowest total cost.** Enter the cost of each error type. A small chart shows the total cost at every threshold. The ROC chart shows the equal-cost line.
+- **Recall target.** Catch at least a set share of positives.
+- **False negative rate limit.** Miss no more than a set share of positives.
+- **False positive rate limit.** Flag no more than a set share of negatives.
+- **Capacity limit.** Flag no more than a set number of cases.
+
+A green dashed line marks the suggestion on each chart. Click **Apply** to move the threshold there.
+
 ## The tutorial
 
 Start at [tutorial/](tutorial/), which redirects to Part 1.

@@ -30,6 +30,7 @@
   --fn: #ffb3a8; --fn-ink: #8a2316;
   --tp: #b9e0f6; --tp-ink: #0f4c70;
   --radius: 10px;
+  --suggest: #059669;          /* suggested threshold marks */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -153,6 +154,23 @@ body.dragging-threshold { user-select: none; }
 .cm-cell .frac { position: absolute; right: 4px; bottom: 4px; display: block; opacity: .9; pointer-events: none; }
 .cm.no-frac .frac { display: none; }
 .cm-cell .plot-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+/* ---------- Threshold strategy ---------- */
+.strategy-inputs .control-head input[type=number] { width: 96px; }
+.plot.plot-mini { height: 150px; margin-top: 4px; }
+.suggestion { margin-top: 12px; padding: 10px 12px; background: var(--bg); border-radius: 6px; font-size: 13px; line-height: 1.5; }
+.suggestion:empty { display: none; }
+.suggestion p { margin: 0; }
+.suggestion p + p { margin-top: 4px; }
+.suggestion .big { font-size: 15px; }
+.suggestion .big b { color: var(--suggest); font-variant-numeric: tabular-nums; }
+.suggestion .warn { color: #b42318; }
+.apply-btn {
+  margin-top: 10px; width: 100%; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer;
+  color: #fff; background: var(--brand-navy); border: 0; border-radius: 6px;
+}
+.apply-btn:hover:not(:disabled) { background: var(--brand-pink); }
+.apply-btn:disabled { color: var(--muted); background: var(--bg); cursor: default; }
+.apply-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chart-divider { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
 
 /* ---------- Confusion matrix (original 4 x 4 arrangement) ---------- */
@@ -251,6 +269,60 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
   .plots { grid-template-columns: minmax(0, 1fr); }
   header { padding: 16px; }
 }
+
+/* ---------- Tabbed controls ---------- */
+.controls { padding: 0; display: flex; flex-direction: column; }
+.tabs { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--border); flex: none; }
+.tabs button {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 11px 10px 9px;
+}
+.tabs button:hover { color: var(--brand-pink); }
+.tabs button[aria-selected=true] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.tab-panel { padding: 14px 16px 16px; }
+.class-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.class-cols input[type=number] { width: 72px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.plot.plot-mini { height: 180px; margin-top: 8px; }
+.strategy-row { margin-bottom: 10px; }
+.strategy-row .hint { margin-top: 4px; }
+.strategy-inputs .control-head { margin: 0; align-items: center; }
+.strategy-inputs .control-head input[type=number] { width: 80px; }
+.sugg { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 10px; background: var(--bg); border-radius: 6px; }
+.sugg .suggestion { flex: 1; margin: 0; padding: 0; background: none; font-size: 12.5px; line-height: 1.45; }
+.sugg .apply-btn { flex: none; width: auto; margin: 0; padding: 6px 14px; }
+#calibrated { margin-top: 4px; }
+.matrix-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.matrix-foot .check { margin: 0; font-size: 12px; align-items: center; }
+.matrix-foot .check input { margin: 0; }
+
+/* ---------- Fit to the window on large screens: no page scroll ---------- */
+@media (min-width: 1100px) and (min-height: 680px) {
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { flex: none; padding: 10px 24px; row-gap: 2px; }
+  header .logo { height: 40px; }
+  .page { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: 16px 24px; gap: 16px; }
+  .sidebar { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  .cm-card { flex: none; padding: 12px 14px; }
+  .cm-cell { min-height: 58px; padding: 4px 3px; }
+  .cm-cell .value { font-size: 16px; margin-top: 2px; }
+  .cm-cell.count .value { font-size: 20px; }
+  .controls { flex: 1; min-height: 0; }
+  .tab-panel { flex: 1; min-height: 0; overflow-y: auto; }
+  /* The cost chart fills whatever height the threshold tab has left */
+  #panel-threshold:not([hidden]) { display: flex; flex-direction: column; }
+  #strategy-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #strategy-card > * { flex: none; }
+  #strategy-card > #plot-cost { flex: 1 1 140px; min-height: 140px; height: auto; }
+  .main { min-height: 0; height: 100%; }
+  .plots { height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .plots .card { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; }
+  .plots .plot, #plot-metrics, #plot-pr { flex: 1; min-height: 0; height: auto; }
+  .metrics-legend { flex: none; margin-top: 4px; }
+  header p a.tutorial-btn { margin-top: 4px; padding: 2px 10px; }
+  .empty-state { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+}
 </style>
 </head>
 <body>
@@ -270,7 +342,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
 
   <!-- ===== Sidebar controls ===== -->
   <aside class="sidebar">
-    <section class="card">
+    <section class="card cm-card">
       <h2 class="card-head">Confusion matrix
         <button type="button" class="info-btn" id="cm-info-btn" aria-expanded="false" aria-controls="cm-info"
           aria-label="How to read the confusion matrix" title="How to read the confusion matrix">i</button>
@@ -285,15 +357,21 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         </ul>
       </div>
       <div class="cm" id="cm"></div>
-      <p class="matrix-caption">Hover over a cell to see its formula.</p>
-      <label class="check" style="justify-content:center; margin-top:6px; font-size:12px; color:var(--muted)">
-        <input id="frac-toggle" type="checkbox" checked>
-        Show formula icons in each cell
-      </label>
+      <div class="matrix-foot">
+        <span>Hover over a cell to see its formula.</span>
+        <label class="check"><input id="frac-toggle" type="checkbox" checked>Formula icons</label>
+      </div>
     </section>
 
-    <section class="card" id="sim-card">
-      <h2>Distributions</h2>
+    <section class="card controls">
+      <div class="tabs" role="tablist" aria-label="Controls">
+        <button type="button" role="tab" id="tab-inputs" data-tab="inputs" aria-controls="panel-inputs" aria-selected="true">Inputs</button>
+        <button type="button" role="tab" id="tab-threshold" data-tab="threshold" aria-controls="panel-threshold" aria-selected="false" tabindex="-1">Threshold</button>
+        <button type="button" role="tab" id="tab-metrics" data-tab="metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Plotted metrics</button>
+      </div>
+      <div class="tab-panel" id="panel-inputs" role="tabpanel" aria-labelledby="tab-inputs">
+        <div id="sim-card"><div class="class-cols">
+        <div>
 
       <p class="group-title"><span class="swatch" style="background:var(--tn)"></span>Negative class</p>
       <div class="control">
@@ -310,8 +388,8 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         <div class="control-head"><label for="neg-spread">Spread</label><output id="neg-spread-out"></output></div>
         <input id="neg-spread" type="range" min="0.01" max="1" step="0.01" value="0.5">
       </div>
-
-      <hr class="chart-divider" style="margin:16px 0">
+        </div>
+        <div>
 
       <p class="group-title"><span class="swatch" style="background:var(--tp)"></span>Positive class</p>
       <div class="control">
@@ -328,10 +406,10 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         <div class="control-head"><label for="pos-spread">Spread</label><output id="pos-spread-out"></output></div>
         <input id="pos-spread" type="range" min="0.01" max="1" step="0.01" value="0.5">
       </div>
-    </section>
-
-    <section class="card" id="data-card" hidden>
-      <h2>Data</h2>
+        </div>
+      </div>
+        </div>
+        <div id="data-card" hidden>
       <label class="dropzone" id="dropzone">
         <input id="csv-file" type="file" accept=".csv,text/csv,text/plain" hidden>
         <strong>Choose a CSV file</strong> or drag it here
@@ -360,17 +438,53 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         </ul>
         <button type="button" class="link-btn" id="sample-btn">Download a sample file</button>
       </details>
-    </section>
-
-    <section class="card">
-      <h2 style="margin:0"><button type="button" class="dropdown-toggle" id="metric-toggle" aria-expanded="false" aria-controls="metric-panel">
+    
+        </div>
+      </div>
+      <div class="tab-panel" id="panel-threshold" role="tabpanel" aria-labelledby="tab-threshold" hidden>
+        <div id="strategy-card">
+          <div class="control strategy-row">
+            <div class="control-head">
+              <label for="strategy">Strategy</label>
+              <select id="strategy">
+                <option value="cost">Lowest total cost</option>
+                <option value="recall">Recall target</option>
+                <option value="fnr">False negative rate limit</option>
+                <option value="fpr">False positive rate limit</option>
+                <option value="capacity">Capacity limit</option>
+              </select>
+            </div>
+            <p class="hint" id="strategy-hint"></p>
+          </div>
+          <div class="strategy-inputs">
+            <div data-strategy="cost" class="pair">
+              <div class="control-head"><label for="cost-fp" title="Cost of one false positive">FP cost</label><input id="cost-fp" type="number" min="0" step="any" value="1"></div>
+              <div class="control-head"><label for="cost-fn" title="Cost of one false negative">FN cost</label><input id="cost-fn" type="number" min="0" step="any" value="1"></div>
+            </div>
+            <div data-strategy="recall" class="control-head"><label for="target-recall">Minimum recall (%)</label><input id="target-recall" type="number" min="0" max="100" step="any" value="90"></div>
+            <div data-strategy="fnr" class="control-head"><label for="max-fnr">Maximum false negative rate (%)</label><input id="max-fnr" type="number" min="0" max="100" step="any" value="10"></div>
+            <div data-strategy="fpr" class="control-head"><label for="max-fpr">Maximum false positive rate (%)</label><input id="max-fpr" type="number" min="0" max="100" step="any" value="10"></div>
+            <div data-strategy="capacity" class="control-head"><label for="capacity">Maximum positive predictions</label><input id="capacity" type="number" min="0" step="1" value="50"></div>
+          </div>
+          <div class="sugg">
+            <div class="suggestion" id="suggestion" role="status" aria-live="polite"></div>
+            <button type="button" class="apply-btn" id="apply-suggestion">Apply</button>
+          </div>
+          <div id="plot-cost" class="plot plot-mini" aria-label="Total cost by threshold"></div>
+          <p class="hint" id="calibrated" hidden></p>
+        </div>
+      </div>
+      <div class="tab-panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" hidden>
+      <h2 hidden><button type="button" class="dropdown-toggle" id="metric-toggle" aria-expanded="false" aria-controls="metric-panel">
         Plotted metrics
         <span class="summary-text" id="metric-summary"></span>
         <span class="chev" aria-hidden="true"></span>
       </button></h2>
-      <div id="metric-panel" hidden>
-        <p class="hint" style="margin:10px 0 0">Choose the lines in the metrics-by-threshold chart. Click a swatch to change its color.</p>
+      <div id="metric-panel">
+        <p class="hint" style="margin:0">Choose the lines in the metrics-by-threshold chart. Click a swatch to change its color.</p>
         <div class="metric-picker" id="metric-picker"></div>
+      </div>
+    
       </div>
     </section>
   </aside>
@@ -734,6 +848,10 @@ function drawChart(el, s) {
     if (r.fill && d) g += `<path d="${d}V${f(0).toFixed(1)}H${sx(r.x[0]).toFixed(1)}Z" fill="${r.color}" fill-opacity="0.5" stroke="none"/>`;
     g += `<path d="${d}" stroke="${r.color}" stroke-width="${r.width || 2}"${r.dash ? ` stroke-dasharray="${r.dash}"` : ''}/>`;
   });
+  (s.guides || []).forEach(gd => {
+    const gx = sx(gd.x).toFixed(1);
+    g += `<line x1="${gx}" x2="${gx}" y1="${m.t}" y2="${bottom}" stroke="${gd.color}" stroke-width="2" stroke-dasharray="5 4"/>`;
+  });
   if (s.threshold) {
     const tx = sx(s.threshold.x).toFixed(1);
     g += `<line x1="${tx}" x2="${tx}" y1="${m.t}" y2="${bottom}" stroke="${BRAND}" stroke-width="2"/>`;
@@ -748,8 +866,16 @@ function drawChart(el, s) {
     g += `<rect x="${lx.toFixed(1)}" y="${m.t + 1}" width="${w.toFixed(1)}" height="18" fill="#fff" fill-opacity="0.85"/>` +
          `<text x="${(lx + w / 2).toFixed(1)}" y="${m.t + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="${BRAND}">${label}</text>`;
   }
+  // Guide labels sit at the bottom of the plot, beside the line
+  (s.guides || []).forEach(gd => {
+    if (!gd.label) return;
+    const gx = sx(gd.x), right = (gd.x - x0) / (x1 - x0) > 0.85;
+    g += `<text x="${(right ? gx - 5 : gx + 5).toFixed(1)}" y="${bottom - 6}" text-anchor="${right ? 'end' : 'start'}" font-size="11" font-weight="600" ` +
+         `fill="${gd.color}" stroke="#fff" stroke-width="3" paint-order="stroke">${gd.label}</text>`;
+  });
   (s.markers || []).forEach(k => {
-    g += `<circle cx="${sx(k.x).toFixed(1)}" cy="${sy(k.y).toFixed(1)}" r="5.5" fill="${BRAND}" stroke="#fff" stroke-width="2"/>`;
+    if (!isFinite(k.x) || !isFinite(k.y)) return;
+    g += `<circle cx="${sx(k.x).toFixed(1)}" cy="${sy(k.y).toFixed(1)}" r="${k.r || 5.5}" fill="${k.color || BRAND}" stroke="#fff" stroke-width="2"/>`;
   });
   if (s.badge) {
     const b = s.badge, w = b.text.length * 8.2 + 10, bx = sx(b.x) - w, by = sy(b.y) - 24;
@@ -808,7 +934,7 @@ function drawDistribution() {
   drawChart(document.getElementById('plot-distributions'), {
     margin: MARGIN, xRange: [domain.lo, domain.hi], yRange: [0, ymax * 1.05 || 1],
     xTitle: '', yTitle: isData ? 'Count per bin' : 'Density × sample size',
-    series, legend: series, threshold: { x: X[idx], label: fmtT(X[idx]) },
+    series, legend: series, threshold: { x: X[idx], label: fmtT(X[idx]) }, guides: suggestionGuides(),
   });
 }
 
@@ -866,7 +992,7 @@ function redrawMetricsChart() {
     margin: { l: 56, r: hasCounts && hasRates ? 56 : 16, t: 8, b: 44 },
     xRange: [domain.lo, domain.hi],
     xTitle: domain.lo === 0 && domain.hi === 1 ? 'Probability score' : 'Score',
-    series, threshold: { x: X[state.idx], label: fmtT(X[state.idx]) },
+    series, threshold: { x: X[state.idx], label: fmtT(X[state.idx]) }, guides: suggestionGuides(),
   };
   if (hasRates || !hasCounts) { spec.yRange = [rateMin - (rateMin < 0 ? 0.03 : 0), 1.03]; spec.yTitle = 'Rate'; }
   else { spec.yRange = [0, countMax]; spec.yTitle = 'Count'; }
@@ -880,10 +1006,13 @@ function drawMetrics() {
   updatePlotDots();
 }
 
+// Short legend labels, so the legend fits in one or two lines under the chart
+const SHORT = { recall: 'Recall/TPR', precision: 'Precision', npv: 'NPV', specificity: 'Specificity', accuracy: 'Accuracy', f1: 'F1',
+  mcc: 'MCC', fpr: 'FPR', fnr: 'FNR', fdr: 'FDR', for: 'FOR', tp: 'TP', fp: 'FP', fn: 'FN', tn: 'TN' };
 function renderMetricsLegend(chosen) {
   document.getElementById('metrics-legend').innerHTML = chosen.map(m =>
     `<span><svg width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="${plotPrefs.colors[m.key]}" stroke-width="2"` +
-    `${m.count ? ' stroke-dasharray="5 3"' : ''}/></svg>${m.name}</span>`).join('');
+    `${m.count ? ' stroke-dasharray="5 3"' : ''}/></svg><span title="${m.name}">${SHORT[m.key] || m.name}</span></span>`).join('');
 }
 
 // Mark matrix cells whose values are plotted, using the line color
@@ -920,20 +1049,190 @@ function drawCurve(id, x, y, xTitle, yTitle, extra) {
   const i = state.idx;
   const series = [{ x, y, color: '#e24072', width: 2.5 }];
   if (extra.diagonal) series.unshift({ x: [0, 1], y: [0, 1], color: '#b0b0b0', width: 1, dash: '2 3' });
+  if (extra.iso) series.push(extra.iso);
+  const markers = [{ x: x[i], y: y[i] }];
+  if (suggestion && suggestion.ok) markers.unshift({ x: x[suggestion.idx], y: y[suggestion.idx], color: SUGGEST, r: 6.5 });
   const el = document.getElementById(id);
   el._curve = { x, y, xTitle, yTitle };
   drawChart(el, {
     margin: { l: 52, r: 16, t: 8, b: 44 }, xRange: [0, 1.03], yRange: [0, 1.03],
-    xTitle, yTitle, series, markers: [{ x: x[i], y: y[i] }], badge: extra.badge,
+    xTitle, yTitle, series, markers, badge: extra.badge,
   });
 }
 
 function drawCurves() {
   drawCurve('plot-roc', curves.fpr, curves.recall, 'False Positive Rate (1 - Specificity)', 'True Positive Rate (Sensitivity)', {
-    diagonal: true, badge: { x: 0.98, y: 0.04, text: 'AUC ' + f2(curves.auc) },
+    diagonal: true, badge: { x: 0.98, y: 0.04, text: 'AUC ' + f2(curves.auc) }, iso: isoCostLine(),
   });
   drawCurve('plot-pr', curves.recall, curves.precision, 'Recall (Sensitivity)', 'Precision', {});
 }
+
+/* ================================================================
+   Threshold strategies (tutorial Part 5)
+   ================================================================ */
+const SUGGEST = '#059669';
+const STRATEGY_KEY = 'cm-strategy-v1';
+const STRATEGY_HINTS = {
+  cost: 'Lowest total cost of errors. Only the ratio of the two costs matters.',
+  recall: 'Highest threshold that catches at least this share of positives.',
+  fnr: 'Highest threshold that misses no more than this share of positives.',
+  fpr: 'Lowest threshold that flags no more than this share of negatives.',
+  capacity: 'Lowest threshold that flags no more than this many cases.',
+};
+const strategyInputs = ['cost-fp', 'cost-fn', 'target-recall', 'max-fnr', 'max-fpr', 'capacity'];
+const strategySelect = document.getElementById('strategy');
+let suggestion = null;   // { ok, idx, msg }
+
+// Restore the last strategy and inputs. The page works without storage.
+try {
+  const saved = JSON.parse(localStorage.getItem(STRATEGY_KEY));
+  if (saved) {
+    if (STRATEGY_HINTS[saved.strategy]) strategySelect.value = saved.strategy;
+    strategyInputs.forEach(id => { if (saved[id] !== undefined) document.getElementById(id).value = saved[id]; });
+  }
+} catch (e) { /* storage unavailable */ }
+function saveStrategy() {
+  const out = { strategy: strategySelect.value };
+  strategyInputs.forEach(id => { out[id] = document.getElementById(id).value; });
+  try { localStorage.setItem(STRATEGY_KEY, JSON.stringify(out)); } catch (e) { /* storage unavailable */ }
+}
+const numIn = id => { const v = document.getElementById(id).valueAsNumber; return isFinite(v) && v >= 0 ? v : NaN; };
+const costs = () => ({ cfp: numIn('cost-fp'), cfn: numIn('cost-fn') });
+const fmtNum = v => (isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : 'n/a');
+const totalCost = (i, c) => c.cfp * curves.fp[i] + c.cfn * curves.fn[i];
+
+// With data, many thresholds give the same counts. Move to the highest one,
+// so the threshold sits just below the lowest score it flags.
+function plateauEnd(i) {
+  while (i < STEPS && curves.tp[i + 1] === curves.tp[i] && curves.fp[i + 1] === curves.fp[i]) i++;
+  return i;
+}
+
+function computeSuggestion() {
+  const kind = strategySelect.value, n = X.length;
+  const fail = msg => ({ ok: false, msg });
+  if (kind === 'cost') {
+    const c = costs();
+    if (!isFinite(c.cfp) || !isFinite(c.cfn)) return fail('Enter two costs of zero or more.');
+    if (c.cfp === 0 && c.cfn === 0) return fail('Set at least one cost above zero.');
+    let best = 0, bv = Infinity;
+    for (let i = 0; i < n; i++) {
+      const v = totalCost(i, c);
+      if (v <= bv * (1 + 1e-12) + 1e-12) { if (v < bv) bv = v; best = i; }   // ties go to the higher threshold
+    }
+    return { ok: true, idx: best };
+  }
+  if (kind === 'recall') {
+    const r = numIn('target-recall') / 100;
+    if (!(r <= 1)) return fail('Enter a recall target from 0 to 100%.');
+    let idx = -1;
+    for (let i = 0; i < n; i++) if (curves.recall[i] >= r - 1e-12) idx = i;
+    return idx < 0 ? fail('No threshold reaches this recall.') : { ok: true, idx };
+  }
+  if (kind === 'fnr') {
+    const f = numIn('max-fnr') / 100;
+    if (!(f <= 1)) return fail('Enter a limit from 0 to 100%.');
+    let idx = -1;
+    for (let i = 0; i < n; i++) if (curves.fnr[i] <= f + 1e-12) idx = i;
+    return idx < 0 ? fail('No threshold keeps the false negative rate this low.') : { ok: true, idx };
+  }
+  if (kind === 'fpr') {
+    const f = numIn('max-fpr') / 100;
+    if (!(f <= 1)) return fail('Enter a limit from 0 to 100%.');
+    for (let i = 0; i < n; i++) if (curves.fpr[i] <= f + 1e-12) return { ok: true, idx: plateauEnd(i) };
+    return fail('No threshold keeps the false positive rate this low.');
+  }
+  const k = numIn('capacity');
+  if (!isFinite(k)) return fail('Enter a capacity of zero or more.');
+  for (let i = 0; i < n; i++) if (curves.tp[i] + curves.fp[i] <= k + 1e-9) return { ok: true, idx: plateauEnd(i) };
+  return fail('Every threshold flags more cases than this capacity.');
+}
+
+const suggestionGuides = () => (suggestion && suggestion.ok ? [{ x: X[suggestion.idx], color: SUGGEST, label: 'Suggested' }] : []);
+
+// Equal-cost line through the lowest-cost point on the ROC chart (tutorial Part 5, Appendix A)
+function isoCostLine() {
+  if (!suggestion || !suggestion.ok || strategySelect.value !== 'cost') return null;
+  const c = costs(), i = suggestion.idx;
+  const P = curves.tp[i] + curves.fn[i], N = curves.fp[i] + curves.tn[i];
+  const slope = (c.cfp * N) / (c.cfn * P);
+  if (!isFinite(slope)) return null;
+  const fx = curves.fpr[i], ty = curves.recall[i];
+  return { x: [0, 1.03], y: [ty - slope * fx, ty + slope * (1.03 - fx)], color: SUGGEST, width: 1.5, dash: '6 4' };
+}
+
+function drawCostChart() {
+  const el = document.getElementById('plot-cost');
+  if (!hasResults() || strategySelect.value !== 'cost' || !suggestion || !suggestion.ok) { el.hidden = true; return; }
+  el.hidden = false;
+  const c = costs(), y = X.map((_, i) => totalCost(i, c));
+  const ymax = Math.max(...y.filter(isFinite)) * 1.05 || 1;
+  drawChart(el, {
+    margin: { l: 56, r: 12, t: 8, b: 26 }, xRange: [domain.lo, domain.hi], yRange: [0, ymax], yTitle: 'Total cost',
+    series: [{ x: X, y, color: INK, width: 2 }], threshold: { x: X[state.idx], label: fmtT(X[state.idx]) },
+    guides: [{ x: X[suggestion.idx], color: SUGGEST }],
+    markers: [{ x: X[suggestion.idx], y: y[suggestion.idx], color: SUGGEST }],
+  });
+}
+
+function updateStrategyPanel() {
+  const kind = strategySelect.value;
+  document.getElementById('strategy-hint').textContent = STRATEGY_HINTS[kind];
+  document.querySelectorAll('[data-strategy]').forEach(d => { d.hidden = d.dataset.strategy !== kind; });
+  const box = document.getElementById('suggestion'), btn = document.getElementById('apply-suggestion');
+  const cal = document.getElementById('calibrated');
+  cal.hidden = true;
+  if (!hasResults() || !suggestion) { box.innerHTML = ''; btn.hidden = true; return; }
+  btn.hidden = false;
+  if (!suggestion.ok) {
+    box.innerHTML = `<p class="warn">${suggestion.msg}</p>`;
+    btn.disabled = true; btn.textContent = 'Apply';
+    return;
+  }
+  const i = suggestion.idx, r = v => Math.round(v);
+  const tp = curves.tp[i], fp = curves.fp[i], P = tp + curves.fn[i], N = fp + curves.tn[i];
+  let html = `<p class="big">Suggested threshold <b>${fmtT(X[i])}</b></p>`;
+  if (kind === 'cost') {
+    const c = costs();
+    html += `<p>Total cost ${fmtNum(totalCost(i, c))}. Current threshold: ${fmtNum(totalCost(state.idx, c))}.</p>`;
+    // Shortcut for calibrated probabilities (tutorial Part 5, Appendix B)
+    if (domain.lo === 0 && domain.hi === 1) {
+      const t = c.cfp / (c.cfp + c.cfn);
+      cal.hidden = false;
+      cal.innerHTML = `<span title="Best threshold = FP cost / (FP cost + FN cost)">Calibrated probabilities?</span> ` +
+        `<button type="button" class="link-btn" id="use-calibrated">Use ${t.toFixed(3)}</button>`;
+    }
+  } else {
+    html += `<p>Catches ${r(tp)} of ${r(P)} positives. Flags ${r(fp)} of ${r(N)} negatives.</p>`;
+  }
+  box.innerHTML = html;
+  const at = i === state.idx;
+  btn.disabled = at;
+  btn.textContent = at ? 'Applied' : 'Apply';
+}
+
+// Recompute the suggestion after its inputs change, then redraw what shows it
+function refreshSuggestion() {
+  saveStrategy();
+  if (hasResults() && curves) {
+    suggestion = computeSuggestion();
+    drawDistribution();
+    redrawMetricsChart();
+    drawCurves();
+    drawCostChart();
+  }
+  updateStrategyPanel();
+}
+strategySelect.addEventListener('change', refreshSuggestion);
+strategyInputs.forEach(id => document.getElementById(id).addEventListener('input', refreshSuggestion));
+document.getElementById('apply-suggestion').addEventListener('click', () => {
+  if (suggestion && suggestion.ok) setThreshold(suggestion.idx);
+});
+document.getElementById('calibrated').addEventListener('click', e => {
+  if (e.target.id !== 'use-calibrated') return;
+  const c = costs();
+  setThreshold(toIndex(c.cfp / (c.cfp + c.cfn)));
+});
 
 /* ================================================================
    Update flow
@@ -942,13 +1241,16 @@ function renderAll() {
   const show = hasResults();
   document.getElementById('empty-state').hidden = show;
   document.getElementById('plots').hidden = !show;
-  if (!show) { updateResults(); return; }
+  if (!show) { updateResults(); suggestion = null; drawCostChart(); updateStrategyPanel(); return; }
   updateDomain();
   compute();
+  suggestion = computeSuggestion();
   updateResults();
   drawDistribution();
   drawMetrics();
   drawCurves();
+  drawCostChart();
+  updateStrategyPanel();
 }
 
 function setThreshold(idx) {
@@ -960,6 +1262,8 @@ function setThreshold(idx) {
   drawDistribution();
   redrawMetricsChart();
   drawCurves();
+  drawCostChart();
+  updateStrategyPanel();
 }
 
 /* ---------- Controls ---------- */
@@ -1291,7 +1595,7 @@ function nearLine(a, e) {
 }
 
 let drag = null, frame = 0;
-['plot-distributions', 'plot-metrics'].forEach(id => {
+['plot-distributions', 'plot-metrics', 'plot-cost'].forEach(id => {
   const gd = document.getElementById(id);
   gd.classList.add('draggable');
 
@@ -1390,9 +1694,41 @@ bindHover('plot-metrics', (el, lx, ly) => {
   return `<b>Threshold : ${fmtT(X[best])}</b><div>${plain(c.xTitle)} : ${c.x[best].toFixed(2)}</div><div>${plain(c.yTitle)} : ${c.y[best].toFixed(2)}</div>`;
 }));
 
+// Cost chart: threshold and total cost, when the pointer is near the line
+bindHover('plot-cost', (el, lx, ly) => {
+  const g = el._geo;
+  if (!hasResults() || !curves || !inPlotLocal(g, lx, ly)) return '';
+  const i = toIndex(g.x0 + (lx - g.m.l) / g.pw * (g.x1 - g.x0)), v = totalCost(i, costs());
+  if (!isFinite(v) || Math.abs(g.sy(v) - ly) > 12) return '';
+  return `<b>Threshold : ${fmtT(X[i])}</b><div>Total cost : ${fmtNum(v)}</div>`;
+});
+
 // Redraw charts when their width changes. Also draws charts that were hidden when first rendered.
 const resizer = new ResizeObserver(entries => entries.forEach(en => { if (en.target._spec) drawChart(en.target, en.target._spec); }));
 document.querySelectorAll('.plot').forEach(el => resizer.observe(el));
+
+/* ---------- Control tabs ---------- */
+const tabButtons = [...document.querySelectorAll('.tabs [role=tab]')];
+function selectTab(name, focus) {
+  tabButtons.forEach(t => {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    if (on && focus) t.focus();
+  });
+  try { localStorage.setItem('cm-tab-v1', name); } catch (e) { /* storage unavailable */ }
+}
+tabButtons.forEach((t, k) => {
+  t.addEventListener('click', () => selectTab(t.dataset.tab));
+  t.addEventListener('keydown', e => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (step) selectTab(tabButtons[(k + step + tabButtons.length) % tabButtons.length].dataset.tab, true);
+  });
+});
+try { const t = localStorage.getItem('cm-tab-v1'); if (tabButtons.some(b => b.dataset.tab === t)) selectTab(t); } catch (e) { /* storage unavailable */ }
+// Switching data source shows its inputs
+document.querySelectorAll('.mode-toggle button').forEach(b => b.addEventListener('click', () => selectTab('inputs')));
 
 })();
 </script>
