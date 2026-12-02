@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classification Metrics | Stratus Data</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 332 498'%3E%3Cpath fill='%23191633' d='M165 3v165L2 85z'/%3E%3Cpath fill='%232A225E' d='M2 85l163 83L2 250z'/%3E%3Cpath fill='%232E2E84' d='M2 250l163-82v162z'/%3E%3Cpath fill='%231B72B9' d='M165 168l165 82-165 80z'/%3E%3Cpath fill='%2335A9E2' d='M330 250v163l-165-83z'/%3E%3Cpath fill='%2350D6FF' d='M165 330l165 83-165 83z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Asap:wght@400;500;600;700&family=Libre+Baskerville:ital@1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.1.1/plotly.min.js"></script>
+<style>
+/* Stratus Data brand styleguide (Rev 3) */
+:root {
+  --brand-ink: #191633;
+  --brand-indigo: #2a225e;     /* copy and titles */
+  --brand-navy: #2e2e84;       /* main brand color */
+  --brand-blue: #1b72b9;       /* main brand color */
+  --brand-sky: #35a9e2;        /* active */
+  --brand-cyan: #50d6ff;
+  --brand-pink: #e24072;       /* hover accent, minimal use */
+  --bg: #f2f2f2;               /* background color */
+  --surface: #ffffff;
+  --border: #e2e2e5;
+  --border-strong: #c7c8c9;
+  --text: var(--brand-indigo);
+  --muted: #625d84;
+  --accent: var(--brand-navy);
+  --tn: #c0e5a2; --tn-ink: #2f5d14;
+  --fp: #ffe99f; --fp-ink: #6b5400;
+  --fn: #ffb3a8; --fn-ink: #8a2316;
+  --tp: #b9e0f6; --tp-ink: #0f4c70;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: Asap, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* ---------- Header ---------- */
+header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 16px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+header .logo { height: 48px; width: auto; display: block; }
+header .divider { width: 1px; align-self: stretch; background: var(--border-strong); }
+header h1 {
+  margin: 0; font-size: 21px; font-weight: 400; color: var(--brand-indigo);
+  font-family: "Libre Baskerville", Georgia, serif; font-style: italic;   /* brand title style */
+}
+header p { margin: 0; color: var(--muted); flex-basis: 100%; }
+
+/* ---------- Page grid ---------- */
+.page {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px 24px;
+  align-items: start;
+}
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em;
+  color: var(--brand-blue);   /* brand sub-section title style, darker blue for legibility at small size */
+}
+
+/* ---------- Sidebar controls ---------- */
+.sidebar { display: grid; gap: 20px; }
+.control { margin-bottom: 14px; }
+.control:last-child { margin-bottom: 0; }
+.control-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.control-head label { font-weight: 500; }
+.control-head output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.group-title {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 600; margin: 0 0 10px;
+}
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+input[type=number] {
+  width: 84px; padding: 4px 8px;
+  border: 1px solid var(--border-strong); border-radius: 6px; color: inherit;
+  font: inherit; text-align: right;
+}
+input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cm-cell.threshold .value { color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.check input { margin-top: 2px; accent-color: var(--accent); }
+
+/* ---------- Plots ---------- */
+.plot { width: 100%; height: 360px; }
+.plot.draggable { touch-action: pan-y; }   /* horizontal touch drags move the threshold */
+.plot.in-plot, .plot.in-plot * { cursor: crosshair !important; }   /* click to snap the threshold here */
+.plot.near-threshold, .plot.near-threshold *, body.dragging-threshold, body.dragging-threshold * { cursor: ew-resize !important; }
+body.dragging-threshold { user-select: none; }
+#plot-metrics, #plot-pr { height: 400px; }   /* fixed and equal, so the two bottom charts line up */
+.metrics-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0 56px; font-size: 12px; color: var(--brand-indigo); }
+.metrics-legend:empty { display: none; }
+.metrics-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.metrics-legend svg { flex: none; }
+.dropdown-toggle {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 0; margin: 0;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; background: none; border: 0; cursor: pointer;
+}
+.dropdown-toggle .summary-text { margin-left: auto; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.dropdown-toggle .chev { width: 10px; height: 10px; border-right: 2px solid var(--brand-blue); border-bottom: 2px solid var(--brand-blue); transform: rotate(45deg); margin: -4px 4px 0 2px; transition: transform .15s; }
+.dropdown-toggle[aria-expanded=true] .chev { transform: rotate(-135deg); margin-top: 4px; }
+.dropdown-toggle:hover .summary-text { color: var(--brand-pink); }
+.dropdown-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.metric-picker { margin-top: 12px; }
+.metric-picker { font-size: 13px; }
+.metric-picker .group-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 4px; }
+.metric-picker .group-label:first-child { margin-top: 0; }
+.metric-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.metric-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.metric-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; min-width: 0; }
+.metric-row input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+.metric-row input[type=color] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: #fff; cursor: pointer; flex: none; }
+.metric-row input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+.metric-row input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.metric-actions { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; }
+.cm-cell { position: relative; }
+.cm-cell .frac { position: absolute; right: 4px; bottom: 4px; display: block; opacity: .9; pointer-events: none; }
+.cm.no-frac .frac { display: none; }
+.cm-cell .plot-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+.chart-divider { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
+
+/* ---------- Confusion matrix (original 4 x 4 arrangement) ---------- */
+/* No gaps and square corners, so same-colored cells join into one block as in app.py */
+.cm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+.cm-cell {
+  min-height: 76px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 8px 4px; text-align: center;
+  border: 4px solid transparent; border-radius: 0; background: #fff;
+  cursor: help;
+}
+.cm-cell .name { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
+.cm-cell .value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.cm-cell.count .value { font-size: 22px; }
+.cm-cell.count .name { color: inherit; font-weight: 500; }
+.cm-cell.blank { border-color: transparent; background: transparent; cursor: default; }
+.b-tn { border-color: #c7e8ac; } .bg-tn { background: #c7e8ac; color: var(--tn-ink); }
+.b-fp { border-color: #ffeca9; } .bg-fp { background: #ffeca9; color: var(--fp-ink); }
+.b-fn { border-color: #ffbbb1; } .bg-fn { background: #ffbbb1; color: var(--fn-ink); }
+.b-tp { border-color: #c1e4f7; } .bg-tp { background: #c1e4f7; color: var(--tp-ink); }
+.b-none { border-color: #fff; }
+.card-head { display: flex; align-items: center; gap: 8px; }
+.info-btn {
+  width: 18px; height: 18px; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--brand-blue); background: #fff; color: var(--brand-blue);
+  font: italic 700 11px/1 'Libre Baskerville', Georgia, serif; text-transform: none;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.info-btn:hover, .info-btn[aria-expanded=true] { background: var(--brand-pink); border-color: var(--brand-pink); color: #fff; }
+.info-btn:focus-visible { outline: 2px solid var(--brand-pink); outline-offset: 2px; }
+.info-panel {
+  background: var(--bg); border-radius: 6px; padding: 10px 12px; margin: 0 0 12px;
+  font-size: 12.5px; line-height: 1.45; color: var(--brand-indigo);
+}
+.info-panel ul { margin: 0; padding-left: 16px; }
+.info-panel li + li { margin-top: 4px; }
+.matrix-caption { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+@media (max-width: 520px) {
+  .cm-cell { min-height: 72px; }
+  .cm-cell .name { font-size: 10px; }
+  .cm-cell .value { font-size: 16px; }
+  .cm-cell.count .value { font-size: 20px; }
+}
+
+/* ---------- Mode toggle ---------- */
+.mode-toggle {
+  margin-left: auto; display: inline-flex; padding: 3px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+}
+.mode-toggle button {
+  font: inherit; font-weight: 500; color: var(--brand-indigo);
+  border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+}
+.mode-toggle button:hover { color: var(--brand-pink); }
+.mode-toggle button.active { background: var(--brand-navy); color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.mode-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.positive-row { align-items: center; gap: 8px; font-weight: 500; }
+#positive-toggle { flex-wrap: wrap; font-size: 13px; }
+#positive-toggle button { padding: 4px 10px; word-break: break-all; }
+
+/* ---------- Upload ---------- */
+.dropzone {
+  display: block; text-align: center; cursor: pointer;
+  padding: 22px 12px; border: 2px dashed #c9ced6; border-radius: 8px;
+  color: var(--muted); background: #fafbfc;
+}
+.dropzone strong { color: var(--accent); }
+.dropzone.dragover { border-color: var(--accent); background: #eef0fb; }
+.dropzone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status { margin-top: 12px; font-size: 13px; }
+.status:empty { display: none; }
+.status.ok { color: var(--text); }
+.status.ok .file { font-weight: 600; word-break: break-all; }
+.status.error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 6px; padding: 8px 10px; }
+.status ul { margin: 6px 0 0; padding-left: 18px; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.summary div { background: var(--bg); border-radius: 6px; padding: 6px 8px; text-align: center; }
+.summary b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.summary span { font-size: 11px; color: var(--muted); }
+select { font: inherit; color: inherit; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: #fff; }
+details.format { margin-top: 14px; font-size: 13px; }
+details.format summary { cursor: pointer; font-weight: 500; }
+details.format ul { margin: 6px 0; padding-left: 18px; color: var(--muted); }
+details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+.link-btn { font: inherit; border: 0; background: none; color: var(--brand-blue); padding: 0; cursor: pointer; text-decoration: underline; }
+.link-btn:hover { color: var(--brand-pink); }
+.empty-state { text-align: center; padding: 64px 16px; color: var(--muted); }
+.empty-state strong { display: block; font-size: 16px; color: var(--text); margin-bottom: 4px; }
+[hidden] { display: none !important; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+  .page { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .sidebar { position: static; }
+  .plots { grid-template-columns: minmax(0, 1fr); }
+  header { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" alt="Stratus Data" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAACdCAYAAAAkGslPAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAhGVYSWZNTQAqAAAACAAFARIAAwAAAAEAAQAAARoABQAAAAEAAABKARsABQAAAAEAAABSASgAAwAAAAEAAgAAh2kABAAAAAEAAABaAAAAAAAAASAAAAABAAABIAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAACgKADAAQAAAABAAAAnQAAAACALg8RAAAACXBIWXMAACxLAAAsSwGlPZapAAABWWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iWE1QIENvcmUgNi4wLjAiPgogICA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPgogICAgICA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIgogICAgICAgICAgICB4bWxuczp0aWZmPSJodHRwOi8vbnMuYWRvYmUuY29tL3RpZmYvMS4wLyI+CiAgICAgICAgIDx0aWZmOk9yaWVudGF0aW9uPjE8L3RpZmY6T3JpZW50YXRpb24+CiAgICAgIDwvcmRmOkRlc2NyaXB0aW9uPgogICA8L3JkZjpSREY+CjwveDp4bXBtZXRhPgoZXuEHAABAAElEQVR4Ae2dCZwUxdn/q7p7jj25BblFDhXZhazggeFQvOIVE8U3Hkl8D03yxiQqajQmjFFRPGLy5o3vPyYx8TagYjQeKAge8cIVWEABEQE5BTn3mKO76/97enZ2Z2Znd+fcndl9ms8yM31UV32ru+pXT1U9JQRvTIAJMAEmwASYABNgAkyACTABJsAEmAATYAJMgAkwASbABJgAE2ACTIAJMAEmwASYABNgAkyACTABJsAEmAATYAJMgAkwASbABJgAE2ACTIAJMAEmwASYABNgAkyACTABJsAEmAATYAJMgAkwASbABJgAE2ACTIAJMAEmwASYABNgAkyACTABJsAEmAATYAJMgAkwASbABJgAE2ACTIAJMAEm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">
+  <span class="divider" aria-hidden="true"></span>
+  <h1>Classification Metrics</h1>
+  <div class="mode-toggle" role="group" aria-label="Data source">
+    <button type="button" data-mode="sim" class="active" aria-pressed="true">Simulation</button>
+    <button type="button" data-mode="data" aria-pressed="false">Upload data</button>
+  </div>
+  <p>Simulate class distributions or upload scored data. Then drag the threshold line, or click the score distribution or metrics chart to snap it.</p>
+</header>
+
+<div class="page">
+
+  <!-- ===== Sidebar controls ===== -->
+  <aside class="sidebar">
+    <section class="card">
+      <h2 class="card-head">Confusion matrix
+        <button type="button" class="info-btn" id="cm-info-btn" aria-expanded="false" aria-controls="cm-info"
+          aria-label="How to read the confusion matrix" title="How to read the confusion matrix">i</button>
+      </h2>
+      <div class="info-panel" id="cm-info" hidden>
+        <ul>
+          <li><b>Rows are actual classes.</b> The top row holds all negatives. The bottom row holds all positives.</li>
+          <li><b>Columns are predictions.</b> The left column holds negative predictions. The right column holds positive predictions. The threshold splits them, as in the score distribution.</li>
+          <li><b>Each outer metric</b> divides its nearest count by the total of its row or column.</li>
+          <li><b>The matrix is a snapshot</b> at the current threshold. It updates as the threshold moves.</li>
+          <li><b>Scores at or above the threshold count as positive.</b> Drag the threshold line on the score distribution or metrics chart to move it, or click anywhere on either chart to snap it there.</li>
+        </ul>
+      </div>
+      <div class="cm" id="cm"></div>
+      <p class="matrix-caption">Hover over a cell to see its formula.</p>
+      <label class="check" style="justify-content:center; margin-top:6px; font-size:12px; color:var(--muted)">
+        <input id="frac-toggle" type="checkbox" checked>
+        Show formula icons in each cell
+      </label>
+    </section>
+
+    <section class="card" id="sim-card">
+      <h2>Distributions</h2>
+
+      <p class="group-title"><span class="swatch" style="background:var(--tn)"></span>Negative class</p>
+      <div class="control">
+        <div class="control-head">
+          <label for="neg-size">Sample size</label>
+          <input id="neg-size" type="number" min="0" max="1000" step="1" value="100">
+        </div>
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="neg-mode">Mode</label><output id="neg-mode-out"></output></div>
+        <input id="neg-mode" type="range" min="0" max="1" step="0.01" value="0.25">
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="neg-spread">Spread</label><output id="neg-spread-out"></output></div>
+        <input id="neg-spread" type="range" min="0.01" max="1" step="0.01" value="0.5">
+      </div>
+
+      <hr class="chart-divider" style="margin:16px 0">
+
+      <p class="group-title"><span class="swatch" style="background:var(--tp)"></span>Positive class</p>
+      <div class="control">
+        <div class="control-head">
+          <label for="pos-size">Sample size</label>
+          <input id="pos-size" type="number" min="0" max="1000" step="1" value="100">
+        </div>
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="pos-mode">Mode</label><output id="pos-mode-out"></output></div>
+        <input id="pos-mode" type="range" min="0" max="1" step="0.01" value="0.75">
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="pos-spread">Spread</label><output id="pos-spread-out"></output></div>
+        <input id="pos-spread" type="range" min="0.01" max="1" step="0.01" value="0.5">
+      </div>
+    </section>
+
+    <section class="card" id="data-card" hidden>
+      <h2>Data</h2>
+      <label class="dropzone" id="dropzone">
+        <input id="csv-file" type="file" accept=".csv,text/csv,text/plain" hidden>
+        <strong>Choose a CSV file</strong> or drag it here
+      </label>
+      <div id="data-status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="control" style="margin-top:14px">
+        <div class="control-head">
+          <label for="bins">Histogram bins</label>
+          <select id="bins">
+            <option>10</option><option selected>20</option><option>25</option>
+            <option>40</option><option>50</option><option>100</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="format">
+        <summary>File format</summary>
+        <ul>
+          <li>Exactly two columns, in any order. Any column names work.</li>
+          <li>One score column: numbers only, with more than two distinct values.</li>
+          <li>One class column: exactly two distinct values, such as <code>yes</code>/<code>no</code>, <code>1</code>/<code>0</code> or <code>churn</code>/<code>stay</code>.</li>
+          <li>A header row is optional.</li>
+          <li>The app picks a positive class automatically. Use the Positive class toggle to switch it.</li>
+          <li>Scores can be any real number, such as probabilities, log-odds or raw model outputs. The threshold range adapts to the data.</li>
+        </ul>
+        <button type="button" class="link-btn" id="sample-btn">Download a sample file</button>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0"><button type="button" class="dropdown-toggle" id="metric-toggle" aria-expanded="false" aria-controls="metric-panel">
+        Plotted metrics
+        <span class="summary-text" id="metric-summary"></span>
+        <span class="chev" aria-hidden="true"></span>
+      </button></h2>
+      <div id="metric-panel" hidden>
+        <p class="hint" style="margin:10px 0 0">Choose the lines in the metrics-by-threshold chart. Click a swatch to change its color.</p>
+        <div class="metric-picker" id="metric-picker"></div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ===== Main area ===== -->
+  <main class="main">
+    <section class="card empty-state" id="empty-state" hidden>
+      <strong>No data loaded</strong>
+      Upload a CSV file with a numeric score column and a two-value class column to see results.
+    </section>
+
+    <!-- 2 x 2 grid as in app.py: distribution | ROC, metrics | precision-recall -->
+    <div class="plots" id="plots">
+      <section class="card">
+        <h2>Score distribution</h2>
+        <div id="plot-distributions" class="plot"></div>
+      </section>
+      <section class="card">
+        <h2>ROC curve</h2>
+        <div id="plot-roc" class="plot"></div>
+      </section>
+      <section class="card">
+        <h2>Metrics by threshold</h2>
+        <div id="plot-metrics" class="plot"></div>
+        <div class="metrics-legend" id="metrics-legend"></div>
+      </section>
+      <section class="card">
+        <h2>Precision-recall curve</h2>
+        <div id="plot-pr" class="plot"></div>
+      </section>
+    </div>
+
+  </main>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ================================================================
+   Beta distribution PDF and CDF (ports of scipy.stats.beta)
+   ================================================================ */
+const LANCZOS = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+  771.32342877765313, -176.61502916214059, 12.507343278686905,
+  -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+
+function lgamma(z) {
+  if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z);
+  z -= 1;
+  let x = LANCZOS[0];
+  for (let i = 1; i < 9; i++) x += LANCZOS[i] / (z + i);
+  const t = z + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+const lbeta = (a, b) => lgamma(a) + lgamma(b) - lgamma(a + b);
+
+function betacf(a, b, x) {
+  const MAXIT = 1000, EPS = 3e-16, FPMIN = 1e-300;
+  const qab = a + b, qap = a + 1, qam = a - 1;
+  let c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= MAXIT; m++) {
+    const m2 = 2 * m;
+    let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < EPS) break;
+  }
+  return h;
+}
+function betaCdf(x, a, b) {
+  if (!(x > 0)) return 0;
+  if (x >= 1) return 1;
+  const bt = Math.exp(a * Math.log(x) + b * Math.log(1 - x) - lbeta(a, b));
+  if (x < (a + 1) / (a + b + 2)) return bt * betacf(a, b, x) / a;
+  return 1 - bt * betacf(b, a, 1 - x) / b;
+}
+function betaPdf(x, a, b) {
+  if (x < 0 || x > 1) return 0;
+  const lx = a === 1 ? 0 : (a - 1) * Math.log(x);
+  const l1x = b === 1 ? 0 : (b - 1) * Math.log(1 - x);
+  return Math.exp(lx + l1x - lbeta(a, b));
+}
+
+/* ================================================================
+   Model (same equations as app.py)
+   ================================================================ */
+// Threshold grid: 1,000 steps across the score domain. Simulation uses 0 to 1.
+// Data mode uses 0 to 1 when every score fits, and a rounded range around the data otherwise.
+const STEPS = 1000;
+const domain = { lo: 0, hi: 1, dx: 0.001, dec: 3 };
+let X = [];
+function setDomain(lo, hi) {
+  const dx = (hi - lo) / STEPS;
+  domain.lo = lo; domain.hi = hi; domain.dx = dx;
+  domain.dec = Math.max(0, Math.min(6, -Math.floor(Math.log10(dx) + 1e-9)));
+  // Rounding to 12 significant digits keeps values like 0.3 exact for data comparisons
+  X = Array.from({ length: STEPS + 1 }, (_, i) => Number((lo + i * dx).toPrecision(12)));
+}
+setDomain(0, 1);
+
+function niceDomain(min, max) {
+  if (min >= 0 && max <= 1) return [0, 1];
+  const span = max - min || Math.abs(max) || 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(span)));
+  const step = [0.1, 0.2, 0.25, 0.5, 1].map(m => m * mag).find(s => span / s <= 10) || mag;
+  let lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  if (hi === lo) hi = lo + step;
+  return [Number(lo.toPrecision(12)), Number(hi.toPrecision(12))];
+}
+
+// Pick the domain for the current mode. Keep the threshold value when it still fits.
+function updateDomain() {
+  let lo = 0, hi = 1;
+  if (state.mode === 'data' && dataset) {
+    const all = [dataset.neg[0], dataset.neg[dataset.neg.length - 1], dataset.pos[0], dataset.pos[dataset.pos.length - 1]]
+      .filter(v => v !== undefined);
+    [lo, hi] = niceDomain(Math.min(...all), Math.max(...all));
+  }
+  if (lo === domain.lo && hi === domain.hi && X.length) return;
+  const t = X[state.idx];
+  setDomain(lo, hi);
+  state.idx = t >= lo && t <= hi ? toIndex(t) : STEPS / 2;
+}
+const toIndex = v => Math.max(0, Math.min(STEPS, Math.round((v - domain.lo) / domain.dx)));
+const fmtT = v => v.toFixed(domain.dec);
+const shape = (w, spread) => { const k = 2 / spread; return [w * (k - 2) + 1, (1 - w) * (k - 2) + 1]; };
+const pdf = (x, w, s) => { const [a, b] = shape(w, s); return betaPdf(x, a, b); };
+const cdf = (x, w, s) => { const [a, b] = shape(w, s); return betaCdf(x, a, b); };
+
+const state = { mode: 'sim', sp: 100, wp: 0.75, kp: 0.5, sn: 100, wn: 0.25, kn: 0.5, idx: 500, bins: 20 };
+let dataset = null;      // { name, labels, byLabel, positive, negative, pos: sorted scores, neg: sorted scores }
+let curves = null;
+
+const hasResults = () => state.mode === 'sim' || dataset !== null;
+
+// Number of values in a sorted array that are strictly below t
+function countBelow(arr, t) {
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < t) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+
+// Exact ROC AUC from the data (Mann-Whitney U, ties count half)
+function exactAuc(pos, neg) {
+  if (!pos.length || !neg.length) return NaN;
+  let wins = 0;
+  for (const s of pos) {
+    const below = countBelow(neg, s);
+    const ties = countBelow(neg, s + 1e-12) - below;   // scores are parsed values, so equality is exact
+    wins += below + ties / 2;
+  }
+  return wins / (pos.length * neg.length);
+}
+
+function compute() {
+  const tp = [], fp = [], fn = [], tn = [];
+  if (state.mode === 'sim') {
+    const { sp, wp, kp, sn, wn, kn } = state;
+    X.forEach(th => {
+      const fnr = cdf(th, wp, kp), tnr = cdf(th, wn, kn);
+      tp.push((1 - fnr) * sp); fn.push(fnr * sp);
+      fp.push((1 - tnr) * sn); tn.push(tnr * sn);
+    });
+  } else {
+    const { pos, neg } = dataset;
+    X.forEach(th => {
+      const fnc = countBelow(pos, th), tnc = countBelow(neg, th);   // score >= threshold counts as positive
+      tp.push(pos.length - fnc); fn.push(fnc);
+      fp.push(neg.length - tnc); tn.push(tnc);
+    });
+  }
+  const div = (a, b) => a.map((v, i) => v / b[i]);
+  const add = (a, b) => a.map((v, i) => v + b[i]);
+  const precision = div(tp, add(tp, fp));
+  const recall = div(tp, add(tp, fn));
+  const specificity = div(tn, add(tn, fp));
+  const npv = div(tn, add(tn, fn));
+  const fpr = div(fp, add(fp, tn));
+  const f1 = precision.map((p, i) => 2 * p * recall[i] / (p + recall[i]));
+  const accuracy = tp.map((v, i) => (v + tn[i]) / (v + tn[i] + fp[i] + fn[i]));
+  const mcc = tp.map((v, i) =>
+    (v * tn[i] - fp[i] * fn[i]) / Math.sqrt((v + fp[i]) * (v + fn[i]) * (tn[i] + fp[i]) * (tn[i] + fn[i])));
+  let auc = 0;
+  for (let i = 0; i < X.length - 1; i++) auc -= (fpr[i + 1] - fpr[i]) * (recall[i] + recall[i + 1]) / 2;
+  if (state.mode === 'data') auc = exactAuc(dataset.pos, dataset.neg);
+  const fnr = div(fn, add(fn, tp));
+  const fdr = div(fp, add(fp, tp));
+  const fomr = div(fn, add(fn, tn));
+  curves = { tp, fp, fn, tn, precision, recall, specificity, npv, fpr, fnr, fdr, for: fomr, f1, accuracy, mcc, auc };
+}
+
+/* ================================================================
+   Results panel
+   ================================================================ */
+const f2 = v => (isFinite(v) ? v.toFixed(2) : 'n/a');
+const safe = (num, den) => (den ? num / den : NaN);
+const safe0 = (num, den) => (den ? num / den : 0);     // app.py sets these to 0 on divide by zero
+
+// Same 4 x 4 arrangement and colors as app.py. border = original border color, bg = original fill.
+const CM_LAYOUT = [
+  [ { key: 'threshold',   name: 'Threshold',                 border: 'none', tip: 'Scores at or above this value count as positive', fmt: v => fmtT(v), extra: 'threshold' },
+    { key: 'npv',         name: 'Negative Predictive Value', border: 'tn',   tip: 'TN / (TN + FN)', frac: [['tn'], ['tn', 'fn']] },
+    { key: 'fdr',         name: 'False Discovery Rate',      border: 'fp',   tip: 'FP / (FP + TP)', frac: [['fp'], ['fp', 'tp']] },
+    { key: 'accuracy',    name: 'Accuracy',                  border: 'none', tip: '(TP + TN) / total' } ],
+  [ { key: 'specificity', name: 'Specificity/TNR',           border: 'tn',   tip: 'TN / (TN + FP)', frac: [['tn'], ['tn', 'fp']] },
+    { key: 'tn',          name: 'True Negatives',            bg: 'tn',       tip: 'Negatives scored below the threshold', int: true },
+    { key: 'fp',          name: 'False Positives',           bg: 'fp',       tip: 'Negatives scored at or above the threshold', int: true },
+    { key: 'fpr',         name: 'False Positive Rate',       border: 'fp',   tip: 'FP / (FP + TN)', frac: [['fp'], ['tn', 'fp']] } ],
+  [ { key: 'fnr',         name: 'False Negative Rate',       border: 'fn',   tip: 'FN / (FN + TP)', frac: [['fn'], ['fn', 'tp']] },
+    { key: 'fn',          name: 'False Negatives',           bg: 'fn',       tip: 'Positives scored below the threshold', int: true },
+    { key: 'tp',          name: 'True Positives',            bg: 'tp',       tip: 'Positives scored at or above the threshold', int: true },
+    { key: 'recall',      name: 'Sensitivity/Recall/TPR',    border: 'tp',   tip: 'TP / (TP + FN)', frac: [['tp'], ['fn', 'tp']] } ],
+  [ { key: 'mcc',         name: 'Matthews Correlation Coefficient', border: 'none',
+      tip: '(TP × TN − FP × FN) / √((TP + FP)(TP + FN)(TN + FP)(TN + FN)). Ranges from −1 to 1.' },
+    { key: 'for',         name: 'False Omission Rate',       border: 'fn',   tip: 'FN / (FN + TN)', frac: [['fn'], ['tn', 'fn']] },
+    { key: 'precision',   name: 'Precision/PPV',             border: 'tp',   tip: 'TP / (TP + FP)', frac: [['tp'], ['fp', 'tp']] },
+    { key: 'f1',          name: 'F1 Score',                  border: 'none', tip: '2 × Precision × Recall / (Precision + Recall)' } ],
+];
+
+// Tiny fraction icon built from the matrix colors, e.g. recall = blue / (red + blue).
+// The numerator square is centered over the denominator.
+const FRAC_FILL = { tn: '#a9d98a', fp: '#f5d86e', fn: '#f59a8c', tp: '#94cdee' };
+function fracIcon([num, den]) {
+  const S = 6, G = 1.5, W = den.length * S + (den.length - 1) * G, H = S * 2 + 5;
+  const numW = num.length * S + (num.length - 1) * G, numX = (W - numW) / 2;
+  const sq = (k, x, y) => `<rect x="${x}" y="${y}" width="${S}" height="${S}" rx="1" fill="${FRAC_FILL[k]}"/>`;
+  return `<svg class="frac" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">` +
+    num.map((k, i) => sq(k, numX + i * (S + G), 0)).join('') +
+    `<line x1="0" x2="${W}" y1="${S + 2.5}" y2="${S + 2.5}" stroke="#9aa1ad" stroke-width="1"/>` +
+    den.map((k, i) => sq(k, i * (S + G), S + 5)).join('') + '</svg>';
+}
+
+document.getElementById('cm').innerHTML = CM_LAYOUT.flat().map(c => {
+  if (!c) return '<div class="cm-cell blank"></div>';
+  const cls = (c.bg ? `count b-${c.bg} bg-${c.bg}` : `b-${c.border}`) + (c.extra ? ' ' + c.extra : '');
+  return `<div class="cm-cell ${cls}" title="${c.tip}"><span class="plot-dot" id="dot-${c.key}" hidden></span><div class="name">${c.name.replace(/\//g, '/<wbr>')}</div><div class="value" id="cm-${c.key}"></div>${c.frac ? fracIcon(c.frac) : ''}</div>`;
+}).join('');
+
+function updateResults() {
+  if (!hasResults()) {
+    CM_LAYOUT.flat().forEach(c => { if (c) document.getElementById('cm-' + c.key).textContent = '–'; });
+    return;
+  }
+  const i = state.idx;
+  const tp = curves.tp[i], fp = curves.fp[i], fn = curves.fn[i], tn = curves.tn[i];
+  const values = {
+    accuracy: safe(tp + tn, tp + tn + fp + fn),
+    npv: safe0(tn, tn + fn),
+    fdr: safe0(fp, fp + tp),
+    threshold: X[i],
+    specificity: safe(tn, tn + fp),
+    fpr: safe(fp, fp + tn),
+    fnr: safe(fn, fn + tp),
+    recall: safe(tp, tp + fn),
+    for: safe0(fn, fn + tn),
+    precision: safe0(tp, tp + fp),
+    tn, fp, fn, tp,
+  };
+  const p = safe(tp, tp + fp), r = safe(tp, tp + fn);
+  values.f1 = safe(2 * p * r, p + r);
+  values.mcc = safe(tp * tn - fp * fn, Math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)));
+  CM_LAYOUT.flat().forEach(c => {
+    if (!c) return;
+    const v = values[c.key];
+    document.getElementById('cm-' + c.key).textContent = c.fmt ? c.fmt(v) : c.int ? Math.round(v) : f2(v);
+  });
+}
+
+/* ================================================================
+   Charts
+   ================================================================ */
+const CONFIG = {
+  displaylogo: false, responsive: true,
+  modeBarButtonsToRemove: ['zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
+};
+const FONT = { family: 'Asap, system-ui, -apple-system, Segoe UI, Roboto, sans-serif', size: 12, color: '#2a225e' };
+const GRID = '#ebebee';
+const MARGIN = { l: 56, r: 16, t: 28, b: 44 };     // shared so the two top charts align
+const LEGEND_TOP = { orientation: 'h', x: 0, xanchor: 'left', y: 1.02, yanchor: 'bottom' };
+const axis = (title, extra) => Object.assign({ title: { text: title }, gridcolor: GRID, zeroline: false }, extra);
+const thresholdLine = () => [{
+  type: 'line', xref: 'x', yref: 'paper', x0: X[state.idx], x1: X[state.idx], y0: 0, y1: 1,
+  line: { color: '#2e2e84', width: 2 },
+}];
+// Threshold value printed beside the top of the line. Flips to the left side near the right edge.
+const thresholdLabel = () => {
+  const x = X[state.idx], right = (x - domain.lo) / (domain.hi - domain.lo) > 0.85;
+  return [{
+    x, xref: 'x', y: 1, yref: 'paper', yanchor: 'top', xanchor: right ? 'right' : 'left', xshift: right ? -4 : 4,
+    text: '<b>' + fmtT(x) + '</b>', showarrow: false, font: { size: 12, color: '#2e2e84' },
+    bgcolor: 'rgba(255,255,255,0.85)', borderpad: 2,
+  }];
+};
+
+// Histogram counts per bin for one class, returned as a step function over X
+function histogramAt(scores, bins) {
+  const { lo, hi } = domain, span = hi - lo;
+  const bin = x => Math.max(0, Math.min(bins - 1, Math.floor((x - lo) / span * bins + 1e-9)));
+  const counts = new Array(bins).fill(0);
+  scores.forEach(s => { counts[bin(s)]++; });
+  return x => counts[bin(x)];
+}
+
+function drawDistribution() {
+  const { sp, wp, kp, sn, wn, kn, idx } = state;
+  const Xn = X.slice(0, idx + 1), Xp = X.slice(idx);
+  const isData = state.mode === 'data';
+  let negY, posY;
+  if (isData) {
+    negY = histogramAt(dataset.neg, state.bins);
+    posY = histogramAt(dataset.pos, state.bins);
+  } else {
+    negY = x => pdf(x, wn, kn) * sn;
+    posY = x => pdf(x, wp, kp) * sp;
+  }
+  const area = (x, y, name, color) => ({
+    type: 'scatter', mode: 'lines', x, y, name, fill: 'tozeroy',
+    line: { color, width: 2, shape: isData ? 'hv' : 'linear' },
+    hoverinfo: 'none',   // fill defaults to the line color at 50% opacity, as in app.py
+  });
+  Plotly.react('plot-distributions', [
+    area(Xn, Xn.map(negY), 'True negatives',  '#C0E5A2'),
+    area(Xp, Xp.map(negY), 'False positives', '#FFE99F'),
+    area(Xn, Xn.map(posY), 'False negatives', '#FFB3A8'),
+    area(Xp, Xp.map(posY), 'True positives',  '#B9E0F6'),
+  ], {
+    font: FONT, margin: MARGIN, legend: LEGEND_TOP, hovermode: 'x', dragmode: false,
+    xaxis: axis('', { range: [domain.lo, domain.hi], showticklabels: true }),
+    yaxis: axis(isData ? 'Count per bin' : 'Density × sample size', { rangemode: 'tozero' }),
+    shapes: thresholdLine(), annotations: thresholdLabel(),
+    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
+  }, CONFIG);
+}
+
+// Every value in the confusion matrix that can be plotted. Counts use the right-hand axis.
+const METRICS = [
+  { key: 'recall',      name: 'Sensitivity/Recall/True Positive Rate', color: '#1f77b4' },
+  { key: 'precision',   name: 'Precision/Positive Predictive Value',   color: '#ff7f0e' },
+  { key: 'npv',         name: 'Negative Predictive Value',             color: '#9467bd' },
+  { key: 'specificity', name: 'Specificity/True Negative Rate',        color: '#2ca02c' },
+  { key: 'accuracy',    name: 'Accuracy',                              color: '#8c564b' },
+  { key: 'f1',          name: 'F1 Score',                              color: '#555555' },
+  { key: 'mcc',         name: 'Matthews Correlation Coefficient',      color: '#17becf' },
+  { key: 'fpr',         name: 'False Positive Rate',                   color: '#d62728' },
+  { key: 'fnr',         name: 'False Negative Rate',                   color: '#e377c2' },
+  { key: 'fdr',         name: 'False Discovery Rate',                  color: '#bcbd22' },
+  { key: 'for',         name: 'False Omission Rate',                   color: '#7f7f7f' },
+  { key: 'tp',          name: 'True Positives',                        color: '#2b8cbe', count: true },
+  { key: 'fp',          name: 'False Positives',                       color: '#d4a017', count: true },
+  { key: 'fn',          name: 'False Negatives',                       color: '#e34a33', count: true },
+  { key: 'tn',          name: 'True Negatives',                        color: '#31a354', count: true },
+];
+const DEFAULT_METRICS = METRICS.slice(0, 4).map(m => m.key);
+const STORE_KEY = 'cm-plot-metrics-v1';
+
+// Selection and colors. Saved per browser as a convenience. The page works without storage.
+const plotPrefs = (() => {
+  const base = { selected: DEFAULT_METRICS.slice(), colors: Object.fromEntries(METRICS.map(m => [m.key, m.color])) };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (saved && Array.isArray(saved.selected)) {
+      base.selected = saved.selected.filter(k => METRICS.some(m => m.key === k));
+      Object.assign(base.colors, saved.colors);
+    }
+  } catch (e) { /* storage unavailable */ }
+  return base;
+})();
+function savePrefs() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(plotPrefs)); } catch (e) { /* storage unavailable */ }
+}
+
+function drawMetrics() {
+  const chosen = METRICS.filter(m => plotPrefs.selected.includes(m.key));
+  const hasCounts = chosen.some(m => m.count);
+  const hasRates = chosen.some(m => !m.count);
+  const countAxis = hasRates ? 'y2' : 'y';   // counts get their own right-hand axis only when rates share the chart
+  const traces = chosen.map(m => ({
+    type: 'scatter', mode: 'lines', x: X, y: curves[m.key], name: m.name,
+    line: { color: plotPrefs.colors[m.key], width: 2, dash: m.count ? 'dash' : 'solid' },
+    yaxis: m.count ? countAxis : 'y',
+    hovertemplate: m.count ? '%{y:.0f}' : '%{y:.2f}',
+  }));
+
+  // MCC ranges from -1 to 1. Extend the rate axis below 0 only when a plotted rate goes negative.
+  const rateMin = Math.min(0, ...chosen.filter(m => !m.count).flatMap(m => curves[m.key].filter(isFinite)));
+  const layout = {
+    // Same top and bottom margins as the precision-recall chart, so the plot areas line up.
+    // The legend is HTML below the chart, so the chart size never depends on how many lines it has.
+    font: FONT, margin: { l: 56, r: hasCounts && hasRates ? 56 : 16, t: 8, b: 44 }, hovermode: 'x unified', dragmode: false,
+    showlegend: false,
+    xaxis: axis(domain.lo === 0 && domain.hi === 1 ? 'Probability score' : 'Score', {
+      range: [domain.lo, domain.hi], unifiedhovertitle: { text: `Threshold : %{x:.${domain.dec}f}` } }),
+    yaxis: hasRates || !hasCounts
+      ? axis('Rate', { range: [rateMin - (rateMin < 0 ? 0.03 : 0), 1.03] })
+      : axis('Count', { rangemode: 'tozero' }),
+    shapes: thresholdLine(), annotations: metricsAnnotations(),
+    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
+  };
+  if (hasCounts && hasRates) layout.yaxis2 = axis('Count', { overlaying: 'y', side: 'right', rangemode: 'tozero', showgrid: false,
+    tickmode: 'auto', nticks: 6 });   // own round ticks instead of syncing to the rate grid
+  Plotly.react('plot-metrics', traces, layout, CONFIG);
+  renderMetricsLegend(chosen);
+  updatePlotDots();
+}
+
+// Threshold label, plus a note when nothing is selected
+function metricsAnnotations() {
+  return plotPrefs.selected.length ? thresholdLabel() : thresholdLabel().concat([{
+    x: 0.5, y: 0.5, xref: 'paper', yref: 'paper', showarrow: false,
+    text: 'No metrics selected. Open Plotted metrics to choose some.', font: { color: '#6b7280' },
+  }]);
+}
+
+function renderMetricsLegend(chosen) {
+  document.getElementById('metrics-legend').innerHTML = chosen.map(m =>
+    `<span><svg width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="${plotPrefs.colors[m.key]}" stroke-width="2"` +
+    `${m.count ? ' stroke-dasharray="5 3"' : ''}/></svg>${m.name}</span>`).join('');
+}
+
+// Mark matrix cells whose values are plotted, using the line color
+function updatePlotDots() {
+  const n = plotPrefs.selected.length;
+  document.getElementById('metric-summary').textContent = n === 1 ? '1 selected' : `${n} selected`;
+  METRICS.forEach(m => {
+    const dot = document.getElementById('dot-' + m.key);
+    if (!dot) return;
+    const on = plotPrefs.selected.includes(m.key);
+    dot.hidden = !on;
+    dot.style.background = plotPrefs.colors[m.key];
+  });
+}
+
+// Picker: one row per metric with a checkbox and a color, grouped by axis
+function buildMetricPicker() {
+  const row = m => `<div class="metric-row">
+      <input type="color" value="${plotPrefs.colors[m.key]}" data-color="${m.key}" aria-label="Line color for ${m.name}">
+      <label><input type="checkbox" data-metric="${m.key}" ${plotPrefs.selected.includes(m.key) ? 'checked' : ''}>${m.name.replace(/\//g, '/<wbr>')}</label>
+    </div>`;
+  document.getElementById('metric-picker').innerHTML =
+    `<p class="group-label">Rates (left axis)</p><div class="metric-grid">${METRICS.filter(m => !m.count).map(row).join('')}</div>` +
+    `<p class="group-label">Counts (right axis, dashed)</p><div class="metric-grid">${METRICS.filter(m => m.count).map(row).join('')}</div>` +
+    `<div class="metric-actions"><button type="button" class="link-btn" id="metric-none">Clear all</button>` +
+    `<button type="button" class="link-btn" id="metric-reset">Reset to default</button></div>`;
+}
+function redrawMetrics() {
+  savePrefs();
+  if (hasResults()) drawMetrics(); else updatePlotDots();
+}
+
+function drawCurve(id, x, y, xTitle, yTitle, extra) {
+  const i = state.idx;
+  // Tooltip rows use the axis labels without the text in parentheses
+  const plain = t => t.replace(/\s*\(.*?\)/g, '');
+  const values = `${plain(xTitle)} : %{x:.2f}<br>${plain(yTitle)} : %{y:.2f}`;
+  const traces = [
+    { type: 'scatter', mode: 'lines', x, y, line: { color: '#e24072', width: 2.5 }, hovertemplate: values + '<extra></extra>' },
+    { type: 'scatter', mode: 'markers', x: [x[i]], y: [y[i]], marker: { color: '#2e2e84', size: 11, line: { color: '#fff', width: 2 } },
+      hovertemplate: `Threshold : ${fmtT(X[i])}<br>${values}<extra></extra>` },
+  ];
+  if (extra.diagonal) traces.unshift({ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1], line: { color: '#b0b0b0', dash: 'dot', width: 1 }, hoverinfo: 'skip' });
+  Plotly.react(id, traces, {
+    font: FONT, margin: { l: 52, r: 16, t: 8, b: 44 }, showlegend: false,
+    xaxis: axis(xTitle, { range: [0, 1.03] }),
+    yaxis: axis(yTitle, { range: [0, 1.03] }),
+    annotations: extra.annotation ? [extra.annotation] : [],
+    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
+  }, CONFIG);
+}
+
+function drawCurves() {
+  drawCurve('plot-roc', curves.fpr, curves.recall, 'False Positive Rate (1 - Specificity)', 'True Positive Rate (Sensitivity)', {
+    diagonal: true,
+    annotation: { x: 0.98, y: 0.04, xref: 'x', yref: 'y', xanchor: 'right', yanchor: 'bottom', showarrow: false,
+      text: '<b>AUC ' + f2(curves.auc) + '</b>', font: { size: 14, color: '#2e2e84' },
+      bgcolor: '#fff', bordercolor: '#e3e6ea', borderpad: 4 },
+  });
+  drawCurve('plot-pr', curves.recall, curves.precision, 'Recall (Sensitivity)', 'Precision', {});
+}
+
+/* ================================================================
+   Update flow
+   ================================================================ */
+function renderAll() {
+  const show = hasResults();
+  document.getElementById('empty-state').hidden = show;
+  document.getElementById('plots').hidden = !show;
+  if (!show) { updateResults(); return; }
+  updateDomain();
+  compute();
+  updateResults();
+  drawDistribution();
+  drawMetrics();
+  drawCurves();
+}
+
+function setThreshold(idx) {
+  idx = Math.max(0, Math.min(X.length - 1, idx));
+  if (idx === state.idx) return;
+  state.idx = idx;
+  if (!hasResults()) return;
+  updateResults();
+  drawDistribution();
+  Plotly.relayout('plot-metrics', { shapes: thresholdLine(), annotations: metricsAnnotations() });
+  drawCurves();
+}
+
+/* ---------- Controls ---------- */
+
+function bindRange(id, key) {
+  const el = document.getElementById(id), out = document.getElementById(id + '-out');
+  const sync = () => { out.textContent = el.valueAsNumber.toFixed(2); };
+  sync();
+  el.addEventListener('input', () => { state[key] = el.valueAsNumber; sync(); renderAll(); });
+}
+bindRange('neg-mode', 'wn');
+bindRange('neg-spread', 'kn');
+bindRange('pos-mode', 'wp');
+bindRange('pos-spread', 'kp');
+
+function bindNumber(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    if (el.value === '' || !el.checkValidity()) return;
+    state[key] = el.valueAsNumber;
+    renderAll();
+  });
+}
+bindNumber('neg-size', 'sn');
+bindNumber('pos-size', 'sp');
+
+/* ---------- Mode toggle ---------- */
+const modeButtons = document.querySelectorAll('.mode-toggle button');
+function setMode(mode) {
+  state.mode = mode;
+  modeButtons.forEach(b => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  document.getElementById('sim-card').hidden = mode !== 'sim';
+  document.getElementById('data-card').hidden = mode !== 'data';
+  renderAll();
+}
+modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+/* ---------- CSV upload ---------- */
+// Class values that usually mean "positive". Used only to pick the default positive class.
+const POSITIVE_HINTS = new Set(['1', '1.0', 'true', 't', 'yes', 'y', 'p', 'pos', 'positive']);
+const MAX_ERRORS_SHOWN = 5;
+
+function splitRow(line, delim) {
+  return line.split(delim).map(c => c.trim().replace(/^"(.*)"$/, '$1').trim());
+}
+const isNum = v => v !== '' && isFinite(Number(v));
+
+// Profile one column: is every non-blank value numeric, and which distinct values appear
+function profileColumn(rows, col) {
+  const values = new Set();
+  let numeric = true, filled = 0;
+  for (const r of rows) {
+    const v = r[col] ?? '';
+    if (v === '') continue;
+    filled++;
+    values.add(v);
+    if (numeric && !isNum(v)) numeric = false;
+  }
+  return { col, numeric: numeric && filled > 0, distinct: values, filled };
+}
+
+// Find the score column (numeric, more than two values) and the class column (exactly two values)
+function detectColumns(rows, ncols) {
+  const profiles = [];
+  for (let c = 0; c < ncols; c++) profiles.push(profileColumn(rows, c));
+  const classCols = profiles.filter(p => p.distinct.size === 2);
+  const scoreCols = profiles.filter(p => p.numeric && p.distinct.size > 2);
+  return { profiles, classCols, scoreCols };
+}
+
+function parseCsv(text) {
+  const lines = text.replace(/^﻿/, '').split(/\r\n|\n|\r/);
+  const firstLine = lines.find(l => l.trim() !== '');
+  if (!firstLine) return { errors: ['The file is empty.'] };
+  const delim = firstLine.includes(',') ? ',' : firstLine.includes('\t') ? '\t' : firstLine.includes(';') ? ';' : ',';
+
+  const allRows = [];
+  lines.forEach((l, i) => {
+    if (l.trim() === '') return;
+    const cells = splitRow(l, delim);
+    while (cells.length > 2 && cells[cells.length - 1] === '') cells.pop();   // ignore trailing delimiters
+    allRows.push({ cells, lineNo: i + 1 });
+  });
+
+  // The file must have exactly two columns: one score column and one class column
+  const ncols = 2;
+  const badRows = allRows.filter(r => r.cells.length !== 2);
+  if (badRows.length) {
+    const counts = [...new Set(badRows.map(r => r.cells.length))].sort((a, b) => a - b);
+    const errors = [`The file must have exactly two columns: one numeric score column and one class column. ` +
+      `Found rows with ${counts.join(' or ')} column${counts.length === 1 && counts[0] === 1 ? '' : 's'}.`];
+    // List line numbers only when some rows are fine. Otherwise the whole file has the wrong shape.
+    if (badRows.length < allRows.length) badRows.slice(0, MAX_ERRORS_SHOWN).forEach(r => errors.push(`Line ${r.lineNo}: ${r.cells.length} column${r.cells.length === 1 ? '' : 's'}.`));
+    if (badRows.length < allRows.length && badRows.length > MAX_ERRORS_SHOWN) errors.push(`${badRows.length - MAX_ERRORS_SHOWN} more rows have the wrong number of columns.`);
+    return { errors };
+  }
+
+  // Header is optional. Treat the first row as a header when it has any non-numeric cell
+  // and the columns still qualify once that row is removed.
+  const first = allRows[0].cells;
+  let hasHeader = false;
+  if (allRows.length > 1 && first.some(c => c !== '' && !isNum(c))) {
+    const withHeader = detectColumns(allRows.slice(1).map(r => r.cells), ncols);
+    const without = detectColumns(allRows.map(r => r.cells), ncols);
+    const fits = d => d.classCols.length >= 1 && d.scoreCols.length >= 1;
+    hasHeader = fits(withHeader) || !fits(without);
+  }
+  const body = hasHeader ? allRows.slice(1) : allRows;
+  if (!body.length) return { errors: ['The file has no data rows.'] };
+  const colName = c => hasHeader && first[c] ? `"${first[c]}"` : `column ${c + 1}`;
+  const nameList = cols => cols.map(p => colName(p.col)).join(', ');
+
+  const { profiles, classCols, scoreCols } = detectColumns(body.map(r => r.cells), ncols);
+
+  // Explain exactly why the file does not fit
+  const errors = [];
+  if (scoreCols.length === 0 && classCols.length < 2) {
+    errors.push('No score column found. A score column holds only numbers and has more than two distinct values.');
+  } else if (scoreCols.length > 1) {
+    errors.push('Both columns look like scores. One column must hold exactly two distinct class values.');
+  }
+  if (classCols.length === 0 && scoreCols.length < 2) {
+    const one = profiles.filter(p => p.distinct.size === 1);
+    errors.push('No class column found. A class column holds exactly two distinct values, such as yes/no or 1/0.' +
+      (one.length ? ` ${nameList(one)} has only one value.` : ''));
+  } else if (classCols.length > 1) {
+    errors.push('Both columns have exactly two values. The score column needs more than two distinct numbers.');
+  }
+  if (errors.length) return { errors };
+
+  const scoreCol = scoreCols[0].col, classCol = classCols[0].col;
+
+  // Every row needs a class and a score
+  const byLabel = new Map([...classCols[0].distinct].map(v => [v, []]));
+  let errorCount = 0;
+  const rowErrors = [];
+  for (const { cells, lineNo } of body) {
+    const cls = cells[classCol] ?? '', raw = cells[scoreCol] ?? '';
+    if (cls === '' || raw === '') {
+      errorCount++;
+      if (rowErrors.length < MAX_ERRORS_SHOWN) rowErrors.push(`Line ${lineNo}: missing ${cls === '' ? 'class' : 'score'} value.`);
+      continue;
+    }
+    byLabel.get(cls).push(Number(raw));
+  }
+  if (errorCount > MAX_ERRORS_SHOWN) rowErrors.push(`${errorCount - MAX_ERRORS_SHOWN} more rows have errors.`);
+  if (errorCount) return { errors: rowErrors };
+
+  const labels = [...byLabel.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  labels.forEach(l => byLabel.get(l).sort((a, b) => a - b));
+
+  // Default positive class: a value that reads as positive, otherwise the class with the higher mean score
+  const hinted = labels.filter(l => POSITIVE_HINTS.has(l.toLowerCase()));
+  let positive;
+  if (hinted.length === 1) positive = hinted[0];
+  else {
+    const mean = l => byLabel.get(l).reduce((s, v) => s + v, 0) / byLabel.get(l).length;
+    positive = mean(labels[1]) >= mean(labels[0]) ? labels[1] : labels[0];
+  }
+
+  return {
+    labels, byLabel, positive,
+    scoreName: colName(scoreCol), className: colName(classCol),
+  };
+}
+
+const statusEl = document.getElementById('data-status');
+function showStatus(html, kind) {
+  statusEl.className = 'status ' + kind;
+  statusEl.innerHTML = html;
+}
+const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Point pos/neg at the scores for the chosen positive class
+function applyPositive(label) {
+  dataset.positive = label;
+  dataset.negative = dataset.labels.find(l => l !== label);
+  dataset.pos = dataset.byLabel.get(dataset.positive);
+  dataset.neg = dataset.byLabel.get(dataset.negative);
+}
+
+function renderDataStatus() {
+  const d = dataset;
+  const toggle = d.labels.map(l =>
+    `<button type="button" data-label="${escapeHtml(l)}" class="${l === d.positive ? 'active' : ''}" aria-pressed="${l === d.positive}">${escapeHtml(l)}</button>`
+  ).join('');
+  showStatus(
+    `Loaded <span class="file">${escapeHtml(d.name)}</span>` +
+    `<p class="hint">Score column: ${escapeHtml(d.scoreName)}. Class column: ${escapeHtml(d.className)}.</p>` +
+    `<div class="control-head positive-row" style="margin-top:10px"><span>Positive class</span>` +
+    `<div class="mode-toggle" id="positive-toggle" role="group" aria-label="Positive class">${toggle}</div></div>` +
+    `<div class="summary">` +
+    `<div><b>${d.pos.length + d.neg.length}</b><span>Rows</span></div>` +
+    `<div><b>${d.pos.length}</b><span>Positive (${escapeHtml(d.positive)})</span></div>` +
+    `<div><b>${d.neg.length}</b><span>Negative (${escapeHtml(d.negative)})</span></div>` +
+    `</div>`, 'ok');
+  statusEl.querySelectorAll('#positive-toggle button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.label === dataset.positive) return;
+    applyPositive(b.dataset.label);
+    renderDataStatus();
+    renderAll();
+  }));
+}
+
+function loadFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = parseCsv(String(reader.result));
+    if (result.errors) {
+      showStatus(`<b>${escapeHtml(file.name)} could not be loaded.</b><ul>` +
+        result.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + '</ul>', 'error');
+      return;
+    }
+    dataset = { name: file.name, labels: result.labels, byLabel: result.byLabel,
+                scoreName: result.scoreName, className: result.className };
+    applyPositive(result.positive);
+    renderDataStatus();
+    renderAll();
+  };
+  reader.onerror = () => showStatus(`<b>${escapeHtml(file.name)} could not be read.</b>`, 'error');
+  reader.readAsText(file);
+}
+
+const fileInput = document.getElementById('csv-file');
+fileInput.addEventListener('change', () => { loadFile(fileInput.files[0]); fileInput.value = ''; });
+
+const dropzone = document.getElementById('dropzone');
+['dragenter', 'dragover'].forEach(t => dropzone.addEventListener(t, e => { e.preventDefault(); dropzone.classList.add('dragover'); }));
+['dragleave', 'drop'].forEach(t => dropzone.addEventListener(t, e => { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+dropzone.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+document.getElementById('bins').addEventListener('change', e => {
+  state.bins = Number(e.target.value);
+  if (state.mode === 'data' && dataset) drawDistribution();
+});
+
+// Sample file: 150 negatives and 100 positives with overlapping scores
+document.getElementById('sample-btn').addEventListener('click', () => {
+  const rows = ['class,score'];
+  const r = () => (Math.random() + Math.random() + Math.random()) / 3;   // bell-shaped on 0 to 1
+  for (let i = 0; i < 150; i++) rows.push('n,' + Math.min(1, r() * 0.8).toFixed(3));
+  for (let i = 0; i < 100; i++) rows.push('p,' + Math.min(1, 0.2 + r() * 0.8).toFixed(3));
+  const url = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'sample-scores.csv' });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/* ---------- Confusion matrix info ---------- */
+const cmInfoBtn = document.getElementById('cm-info-btn');
+const cmInfo = document.getElementById('cm-info');
+cmInfoBtn.addEventListener('click', () => {
+  cmInfo.hidden = !cmInfo.hidden;
+  cmInfoBtn.setAttribute('aria-expanded', String(!cmInfo.hidden));
+});
+
+/* ---------- Formula icons toggle ---------- */
+const fracToggle = document.getElementById('frac-toggle');
+try { fracToggle.checked = localStorage.getItem('cm-frac-icons') !== 'off'; } catch (e) { /* storage unavailable */ }
+const applyFrac = () => document.getElementById('cm').classList.toggle('no-frac', !fracToggle.checked);
+applyFrac();
+fracToggle.addEventListener('change', () => {
+  applyFrac();
+  try { localStorage.setItem('cm-frac-icons', fracToggle.checked ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
+});
+
+/* ---------- Metric picker ---------- */
+const metricPicker = document.getElementById('metric-picker');
+const metricToggle = document.getElementById('metric-toggle');
+const metricPanel = document.getElementById('metric-panel');
+metricToggle.addEventListener('click', () => {
+  metricPanel.hidden = !metricPanel.hidden;
+  metricToggle.setAttribute('aria-expanded', String(!metricPanel.hidden));
+});
+buildMetricPicker();
+metricPicker.addEventListener('change', e => {
+  const key = e.target.dataset.metric;
+  if (key) {
+    // Keep the list order fixed, so lines and legend entries stay in a stable order
+    const set = new Set(plotPrefs.selected);
+    e.target.checked ? set.add(key) : set.delete(key);
+    plotPrefs.selected = METRICS.map(m => m.key).filter(k => set.has(k));
+    redrawMetrics();
+  }
+});
+// Color inputs fire "input" continuously while the picker is open
+metricPicker.addEventListener('input', e => {
+  const key = e.target.dataset.color;
+  if (!key) return;
+  plotPrefs.colors[key] = e.target.value;
+  redrawMetrics();
+});
+metricPicker.addEventListener('click', e => {
+  if (e.target.id === 'metric-none') plotPrefs.selected = [];
+  else if (e.target.id === 'metric-reset') {
+    plotPrefs.selected = DEFAULT_METRICS.slice();
+    METRICS.forEach(m => { plotPrefs.colors[m.key] = m.color; });
+  } else return;
+  buildMetricPicker();
+  redrawMetrics();
+});
+
+/* ---------- Initial render and threshold dragging ---------- */
+renderAll();
+updatePlotDots();
+
+const GRAB_PX = 10;   // how close the pointer must be to the line to grab it
+
+// Plot-area geometry of a chart in client pixels
+function plotArea(gd) {
+  const fl = gd._fullLayout;
+  if (!fl || !fl._size) return null;
+  const rect = gd.getBoundingClientRect(), sz = fl._size, range = fl.xaxis.range;
+  return { left: rect.left + sz.l, top: rect.top + sz.t, w: sz.w, h: sz.h, r0: range[0], r1: range[1] };
+}
+const lineX = a => a.left + (X[state.idx] - a.r0) / (a.r1 - a.r0) * a.w;
+const valueAt = (a, clientX) => a.r0 + (clientX - a.left) / a.w * (a.r1 - a.r0);
+// True when the pointer is inside the plot area (a small allowance at the edges)
+function inPlot(a, e) {
+  return a && e.clientX >= a.left - 2 && e.clientX <= a.left + a.w + 2 && e.clientY >= a.top - 4 && e.clientY <= a.top + a.h + 4;
+}
+// True when the pointer is on the line, inside the plot area
+function nearLine(a, e) {
+  return inPlot(a, e) && Math.abs(e.clientX - lineX(a)) <= GRAB_PX;
+}
+
+let drag = null, frame = 0;
+['plot-distributions', 'plot-metrics'].forEach(id => {
+  const gd = document.getElementById(id);
+  gd.classList.add('draggable');
+
+  // Capture phase, so Plotly does not start its own drag.
+  // On the line: grab it. Elsewhere in the plot area: snap the line to the click, then keep dragging.
+  gd.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.modebar')) return;
+    const a = plotArea(gd);
+    if (!inPlot(a, e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!nearLine(a, e)) setThreshold(toIndex(valueAt(a, e.clientX)));
+    drag = { gd, pointerId: e.pointerId };
+    document.body.classList.add('dragging-threshold');
+  }, true);
+
+  gd.addEventListener('pointermove', e => {
+    if (drag) return;
+    const a = plotArea(gd), onModebar = !!e.target.closest('.modebar');
+    const near = !onModebar && nearLine(a, e);
+    gd.classList.toggle('near-threshold', near);
+    gd.classList.toggle('in-plot', !near && !onModebar && inPlot(a, e));
+  });
+  gd.addEventListener('pointerleave', () => gd.classList.remove('near-threshold', 'in-plot'));
+});
+
+window.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  e.preventDefault();
+  const clientX = e.clientX;
+  cancelAnimationFrame(frame);   // redraw at most once per frame
+  frame = requestAnimationFrame(() => {
+    const a = plotArea(drag ? drag.gd : null);
+    if (a) setThreshold(toIndex(valueAt(a, clientX)));
+  });
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  drag = null;
+  document.body.classList.remove('dragging-threshold');
+};
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+})();
+</script>
+</body>
+</html>

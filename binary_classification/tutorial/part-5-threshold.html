@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 5: Choosing a threshold | Binary Classification Metrics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,400;0,600;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>:root{
+  --ink:#2a225e; --ink-strong:#191633; --muted:#625d84; --navy:#2e2e84; --link:#1b72b9;
+  --bg:#ffffff; --surface:#f4f4f7; --border:#e2e2e5; --border-strong:#c7c8c9;
+  --tn:#c0e5a2; --tn-ink:#2f5d14; --fp:#ffe99f; --fp-ink:#6b5400;
+  --fn:#ffb3a8; --fn-ink:#8a2316; --tp:#b9e0f6; --tp-ink:#0f4c70;
+  --plain:#d9d8e3;
+  --m-sens:#1f77b4; --m-prec:#ff7f0e; --m-npv:#9467bd; --m-spec:#2ca02c; --m-acc:#8c564b;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ink:#e2e0f2; --ink-strong:#f4f3fb; --muted:#a8a4c6; --navy:#a9abf5; --link:#79bff0;
+    --bg:#16142b; --surface:#211e3b; --border:#353152; --border-strong:#4d486d; --plain:#4a4669;
+    --m-sens:#4ea3e0; --m-prec:#ffa04a; --m-npv:#b99be0; --m-spec:#5cc85c; --m-acc:#c49a86;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e2e0f2; --ink-strong:#f4f3fb; --muted:#a8a4c6; --navy:#a9abf5; --link:#79bff0;
+  --bg:#16142b; --surface:#211e3b; --border:#353152; --border-strong:#4d486d; --plain:#4a4669;
+  --m-sens:#4ea3e0; --m-prec:#ffa04a; --m-npv:#b99be0; --m-spec:#5cc85c; --m-acc:#c49a86;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Asap,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1.075rem;line-height:1.62;-webkit-font-smoothing:antialiased}
+main{max-width:46rem;margin:0 auto;padding:0 1.25rem 4rem}
+.wide{max-width:56rem;margin-left:50%;transform:translateX(-50%);width:calc(100vw - 2.5rem)}
+h1,h2,h3{font-family:"Libre Baskerville",Georgia,serif;color:var(--ink-strong);font-weight:700;line-height:1.25}
+h1{font-size:clamp(1.9rem,4.6vw,2.7rem);margin:.4rem 0 .6rem;letter-spacing:-.01em}
+h2{font-size:1.5rem;margin:3rem 0 .8rem}
+h3{font-size:1.15rem;margin:2rem 0 .5rem}
+p{margin:0 0 1rem}
+a{color:var(--link);text-underline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.lede{font-size:1.2rem;color:var(--muted);margin-bottom:1.6rem}
+.kicker{color:var(--muted);font-size:.95rem;margin:2.5rem 0 0}
+strong{color:var(--ink-strong)}
+/* series navigation */
+.series{border-bottom:1px solid var(--border);background:var(--surface)}
+.series-inner{max-width:56rem;margin:0 auto;padding:.9rem 1.25rem}
+.series-title{font-family:"Libre Baskerville",Georgia,serif;font-size:.95rem;color:var(--ink-strong);margin:0 0 .5rem}
+.series ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.35rem .5rem;counter-reset:part}
+.series li{font-size:.86rem;line-height:1.3}
+.series li a,.series li span{display:inline-block;padding:.3rem .6rem;border:1px solid var(--border);border-radius:999px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.series li a:hover{border-color:var(--link)}
+.series li.current a{background:var(--navy);border-color:var(--navy);color:var(--bg)}
+.series li.pending span{color:var(--muted);border-style:dashed;background:transparent}
+.pager{display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--border);font-size:.95rem}
+/* tables */
+.table-wrap{overflow-x:auto;margin:1.2rem 0 1.6rem}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-weight:600;color:var(--ink-strong);border-bottom:2px solid var(--border-strong)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.same td.num{color:var(--muted)}
+tr.diff td.num{font-weight:600;color:var(--ink-strong)}
+/* figures */
+figure{margin:1.8rem 0 2rem}
+figcaption{font-size:.92rem;color:var(--muted);margin-top:.7rem;line-height:1.5}
+svg text{font-family:Asap,system-ui,sans-serif;fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.9rem;margin-top:.6rem}
+.legend span{display:inline-flex;align-items:center;gap:.4rem}
+.sw{display:inline-block;width:.9rem;height:.9rem;border-radius:3px;vertical-align:-.1em}
+.sw.line{height:3px;width:1.2rem;border-radius:2px}
+.tn{background:var(--tn)}.fp{background:var(--fp)}.fn{background:var(--fn)}.tp{background:var(--tp)}
+/* confusion matrix */
+.cm{display:grid;grid-template-columns:1fr 1.7rem 1fr;grid-template-rows:auto 1.7rem auto;gap:3px;max-width:26rem;margin:0 auto;font-size:.92rem}
+.cm .cell{border-radius:8px;padding:.8rem .6rem;text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:5.2rem}
+.cm .cell b{display:block;font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.cm .cell small{display:block;font-size:.8rem}
+.cell.tn{color:var(--tn-ink)}.cell.fp{color:var(--fp-ink)}.cell.fn{color:var(--fn-ink)}.cell.tp{color:var(--tp-ink)}
+.cell.tn b,.cell.fp b,.cell.fn b,.cell.tp b{color:inherit}
+.cm .gut{display:flex;align-items:center;justify-content:center;font-size:.74rem;color:var(--muted);text-align:center;line-height:1.15;background:var(--surface);border-radius:6px}
+.cm .gut.v{writing-mode:vertical-rl}
+.cm .gut.h{padding:0 .3rem}
+.cm .hole{background:transparent}
+.cm-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1.5rem}
+.cm-pair h4{margin:0 0 .5rem;text-align:center;font-size:.95rem;font-weight:600;color:var(--ink-strong)}
+/* extended matrix */
+.xcm-wrap{overflow-x:auto;padding-bottom:.3rem}
+.xcm{display:grid;grid-template-columns:1fr 1fr 1.7rem 1fr 1fr;grid-template-rows:auto auto 1.7rem auto auto;gap:4px;min-width:40rem;font-size:.84rem}
+.xcm .cell{border-radius:8px;padding:.7rem .5rem;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.xcm .cell b{font-size:1.35rem;font-weight:600}
+.xcm .out{border:2px solid;border-radius:8px;padding:.55rem .5rem;text-align:center;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:.15rem}
+.xcm .out .n{font-weight:600;color:var(--ink-strong);line-height:1.2}
+.xcm .out .v{font-size:1.1rem;font-variant-numeric:tabular-nums;font-weight:600}
+.xcm .out .f{color:var(--muted);font-size:.78rem}
+.out.tn{border-color:#86c45a}.out.fp{border-color:#e8c440}.out.fn{border-color:#f0806f}.out.tp{border-color:#6fb9e6}
+.xcm .out.tn,.xcm .out.fp,.xcm .out.fn,.xcm .out.tp{background:var(--bg)}
+.xcm .gut{display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--muted);background:var(--surface);border-radius:6px;text-align:center}
+.xcm .gut.v{writing-mode:vertical-rl}
+/* formula */
+.formula{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6rem;margin:1.2rem 0;font-size:1.05rem}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.3}
+.frac>span{padding:0 .3rem;display:flex;align-items:center;gap:.25rem}
+.frac>span+span{border-top:1.5px solid var(--ink)}
+.chip{display:inline-block;width:.85rem;height:.85rem;border-radius:3px}
+.math{font-family:"Libre Baskerville",Georgia,serif;font-style:italic}
+/* callouts */
+.note{background:var(--surface);border-left:3px solid var(--navy);border-radius:0 8px 8px 0;padding:.9rem 1.1rem;margin:1.5rem 0;font-size:.98rem}
+.note p:last-child{margin-bottom:0}
+.note h3{margin:0 0 .4rem;font-size:1rem}
+.try{border:1px solid var(--border-strong);border-radius:10px;padding:1rem 1.2rem;margin:2.5rem 0}
+.try h2{margin-top:0;font-size:1.2rem}
+.try ol{padding-left:1.2rem;margin:.4rem 0 .8rem}
+.try li{margin:.35rem 0}
+button.dl{font:inherit;font-size:.92rem;color:var(--link);background:none;border:1px solid var(--border-strong);border-radius:6px;padding:.3rem .7rem;cursor:pointer;margin:.2rem .4rem .2rem 0}
+button.dl:hover{border-color:var(--link)}
+/* interactive controls */
+.control{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:.8rem 0;font-size:.95rem}
+.control label{font-weight:600;color:var(--ink-strong)}
+.control input[type=range]{flex:1;min-width:12rem;accent-color:var(--navy)}
+.control output{font-variant-numeric:tabular-nums;min-width:4.5rem;font-weight:600}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1.4rem;align-items:start;margin-top:1rem}
+.mlist{margin:0;padding:0;list-style:none;font-size:.95rem}
+.mlist li{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--border)}
+.mlist li span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.panel{background:var(--surface);border-radius:12px;padding:1rem 1.1rem}
+.svgbox{width:100%;overflow-x:auto}
+.svgbox svg{display:block;width:100%;min-width:34rem;height:auto}
+/* appendix */
+.appendix{margin-top:3.5rem;padding-top:1rem;border-top:2px solid var(--border-strong)}
+.eq{display:block;text-align:center;margin:1rem 0;font-family:"Libre Baskerville",Georgia,serif;font-size:1rem;overflow-x:auto;white-space:nowrap}
+.eq i{font-style:italic}
+ul.tight{padding-left:1.2rem}ul.tight li{margin:.3rem 0}
+footer{color:var(--muted);font-size:.85rem;margin-top:2.5rem}
+@media (max-width:40rem){body{font-size:1rem}.wide{width:calc(100vw - 2.5rem)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.2rem}
+.pair .svgbox svg{min-width:0}
+.pair h4{margin:0 0 .3rem;font-size:.95rem;font-weight:600;color:var(--ink-strong);text-align:center}
+.stat{font-size:.95rem}
+.stat b{font-size:1.25rem;font-variant-numeric:tabular-nums;color:var(--ink-strong)}
+.controls-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.2rem 1.5rem}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:.92rem;border:0;background:var(--bg);color:var(--ink);padding:.35rem .8rem;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--bg)}
+button.act{font:inherit;font-size:.92rem;border:1px solid var(--navy);background:var(--navy);color:var(--bg);border-radius:6px;padding:.35rem .8rem;cursor:pointer}
+details{border:1px solid var(--border);border-radius:8px;padding:.6rem .9rem;margin:.6rem 0 1rem;background:var(--surface)}
+details summary{cursor:pointer;font-weight:600;color:var(--ink-strong)}
+details[open] summary{margin-bottom:.5rem}
+.pairs{display:grid;grid-template-columns:auto repeat(10,1fr);gap:2px;max-width:30rem;margin:0 auto;font-size:.72rem;font-variant-numeric:tabular-nums}
+.pairs div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:3px}
+.pairs .h{background:none;color:var(--muted);aspect-ratio:auto;padding:.1rem}
+.pairs .w{background:var(--tp)}.pairs .l{background:var(--fp)}
+table.sweep td,table.sweep th{padding:.32rem .55rem;font-size:.88rem}
+table.sweep tr.hl td{background:var(--surface);font-weight:600}
+</style>
+</head>
+<body>
+<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li class="current"><a href="part-5-threshold.html" aria-current="page">Part 5: Choosing a threshold</a></li><li><a href="part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li><a href="capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
+<main>
+<p class="kicker">Part 5 of 6, plus a capstone lab</p>
+<h1>Choosing a threshold</h1>
+<p class="lede">The curves in Part 4 show the results we can get with different net sizes. But how do we decide which net size to use? In this part, we’ll estimate the cost of each kind of mistake, calculate the total cost at each threshold, and choose the threshold with the lowest cost.</p>
+
+<h2>Put a price on each error</h2>
+<p>In Part 1, we saw that catching a turtle and missing a tuna have different consequences. Suppose we estimate a dollar cost for each mistake at North Bank:</p>
+<ul class="tight">
+<li><strong>Missing a tuna (a false negative) costs $400.</strong> This is the income we could have earned from that tuna.</li>
+<li><strong>Catching a turtle (a false positive) costs $500.</strong> This is an estimate of the cost of releasing it safely, including the time involved and the risk of fines.</li>
+</ul>
+<p>For this example, we assign no cost to correct predictions. We want to measure how much we lose because of mistakes, compared with a perfect catch.</p>
+
+<h2>Add up the cost of a cast</h2>
+<p>To calculate the total cost, multiply the number of each type of mistake by its cost, then add the two amounts:</p>
+<div class="formula">Total cost = $500 × <span class="sw fp"></span> FP + $400 × <span class="sw fn"></span> FN</div>
+<p>At a threshold of 0.50, we catch 2 turtles and miss 3 tuna. Our total cost is $500 × 2 + $400 × 3 = <strong>$2,200</strong>. For comparison, consider two simple alternatives:</p>
+<ul class="tight">
+<li><strong>Never cast the net:</strong> 10 missed tuna, $4,000.</li>
+<li><strong>Catch everything:</strong> 10 turtles in the net, $5,000.</li>
+</ul>
+
+<h2>Find the lowest cost</h2>
+<p>Each threshold gives us a different number of false positives and false negatives, and therefore a different total cost. The chart below shows those costs for every threshold. Change the two error costs, the fishing location and the threshold to see how the best choice changes.</p>
+<figure class="wide">
+  <div class="panel">
+    <div class="controls-grid">
+      <div class="control"><label for="c-fp">Turtle in the net</label><input id="c-fp" type="range" min="0" max="2000" step="50" value="500"><output id="c-fp-out">$500</output></div>
+      <div class="control"><label for="c-fn">Missed tuna</label><input id="c-fn" type="range" min="0" max="2000" step="50" value="400"><output id="c-fn-out">$400</output></div>
+    </div>
+    <div class="control"><label>Location</label>
+      <span class="seg" role="group" aria-label="Location"><button type="button" data-loc="north" aria-pressed="true">North Bank</button><button type="button" data-loc="south" aria-pressed="false">South Shoals</button></span>
+    </div>
+    <div class="control"><label for="c-t">Threshold</label><input id="c-t" type="range" min="0" max="1" step="0.01" value="0.5"><output id="c-t-out">0.50</output><button type="button" class="act" id="c-best">Go to lowest cost</button></div>
+  </div>
+  <div class="svgbox" id="c-lineup"></div>
+  <div class="pair">
+    <div><h4>Total cost by threshold</h4><div class="svgbox" id="c-cost"></div></div>
+    <div><h4>ROC curve with the lowest-cost line</h4><div class="svgbox" id="c-roc"></div></div>
+  </div>
+  <p class="stat" id="c-stat"></p>
+  <figcaption>The large dot shows the cost at your current threshold. The green dot marks a threshold with the lowest possible cost. The dashed line on the ROC chart gives another way to find the lowest-cost point, explained below.</figcaption>
+</figure>
+<p>At North Bank, with the starting prices, the lowest total cost is <strong>$2,100</strong>. We get that result by catching animals with readings of <strong>0.65</strong> or higher. We catch 6 tuna and 1 turtle, and miss 4 tuna.</p>
+
+<h3>Same prices, new location</h3>
+<p>Switch to South Shoals. We still pay the same amount for each mistake, but there are ten times as many turtles at each reading. A larger net can now be much more expensive. The lowest cost is <strong>$2,400</strong>, at a threshold of <strong>0.80</strong>. That smaller net catches 4 tuna and no turtles.</p>
+<p>Notice that we didn’t change the sonar or the cost of either mistake, yet the best threshold changed. If only prevalence falls, the cost of catching turtles becomes more important relative to the cost of missing tuna. That can make a higher threshold the better choice.</p>
+
+<h3>Only the ratio matters</h3>
+<p>Try doubling both prices. Every total cost doubles, but the threshold with the lowest cost stays the same. What matters when choosing the threshold is the relative cost of the two mistakes. Here, catching a turtle costs 1.25 times as much as missing a tuna.</p>
+
+<h2>The lowest-cost line on the ROC curve</h2>
+<p>The ROC curve gives us another way to find the best threshold. Imagine drawing a line through all the points that would have the same total cost. Each possible cost has its own line, and all these lines have the same slope (steepness):</p>
+<div class="formula">slope = <span class="frac"><span>turtle price × number of turtles</span><span>tuna price × number of tuna</span></span></div>
+<p>Imagine placing a line with this slope above the ROC curve, then sliding it downward until it first touches the curve. The point where it touches gives us a threshold with the lowest total cost.</p>
+<ul class="tight">
+<li>At North Bank, the slope is (500 × 10) / (400 × 10) = 1.25. The line touches the curve at the point that corresponds to a threshold of 0.65.</li>
+<li>At South Shoals, the slope is (500 × 100) / (400 × 10) = 12.5. The line is much steeper. It touches the curve farther to the left and lower down, at a threshold of 0.80.</li>
+</ul>
+<p>A steep line means catching turtles is costly, either because each mistake costs more or because turtles are more common. This favors a smaller net. A flatter line means missing tuna is relatively more costly, so it favors a larger net.</p>
+
+<h2>Other ways to choose</h2>
+<p>In some situations, it is difficult to assign dollar values to mistakes. We can choose a threshold using a clear goal or practical limit instead:</p>
+<ul class="tight">
+<li><strong>A target:</strong> “Catch at least 90% of the tuna.” At North Bank, the smallest net that meets this target catches readings of 0.35 or higher: 9 tuna and 4 turtles.</li>
+<li><strong>A limit:</strong> “Catch no more than 1 out of every 10 turtles.” The largest net that meets this limit catches readings of 0.65 or higher: 6 tuna and 1 turtle.</li>
+<li><strong>A capacity constraint:</strong> “We only have room for 8 animals on the boat.” Catch the 8 animals with the highest readings, down to 0.60: 6 tuna and 2 turtles.</li>
+</ul>
+<p>Targets and limits are common in medicine and safety, where it may be especially important to keep one type of mistake below a certain rate. Capacity constraints are common when there is a limit to how many cases a team can review each day, such as alerts for possible fraud.</p>
+
+<h2>When the score is a probability</h2>
+<p>A score sometimes represents a probability. If, among animals that receive a score of 0.7, about 70% really are tuna, the score is well <strong>calibrated</strong> at that value. When scores are calibrated probabilities, we can calculate the best threshold directly from the two error costs:</p>
+<div class="formula">best threshold = <span class="frac"><span>turtle price</span><span>turtle price + tuna price</span></span> = <span class="frac"><span>500</span><span>900</span></span> ≈ 0.56</div>
+<p>Catch an animal when the expected loss from missing it (the chance it is a tuna times $400) is greater than the expected loss from catching it (the chance it is a turtle times $500, using our example prices). The formula comes from this comparison; Appendix B shows the math. It works when the probabilities are calibrated for the location where we fish. Our North Bank sonar is good at ranking the animals, but we cannot treat its readings as calibrated probabilities, so we use the cost curve instead. In Part 6, we’ll learn how to check calibration and improve it.</p>
+
+<h2>When prices are uncertain</h2>
+<p>In real life, error costs are often estimates. Fines for catching a turtle can change, and the market price of tuna can go up or down. Try a range of possible costs to see whether the best threshold changes. For example, at North Bank, a threshold of 0.65 remains optimal for turtle costs from $450 to $750 if a missed tuna costs $400. The more uncertainty a choice can withstand, the less dependent it is on getting the exact price right.</p>
+
+<section class="try">
+<h2>Try it</h2>
+<ol>
+<li>In the explorer above, set the turtle price to $200. Predict whether the best net gets larger or smaller, then check.</li>
+<li>Set the turtle price back to $500 and switch to South Shoals. Lower the turtle price until the best net includes a turtle.</li>
+<li>In the companion app, load the North Bank data and drag the threshold to 0.65. Read the false positive and false negative counts and compute the total cost by hand.</li>
+</ol>
+<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p>
+</section>
+
+<section class="appendix">
+<h2>Appendix A: expected cost and the lowest-cost line</h2>
+<p>Let <i class="math">c</i><sub>FP</sub> and <i class="math">c</i><sub>FN</sub> represent the costs of one false positive and one false negative. Let <i class="math">P</i> and <i class="math">N</i> represent the numbers of actual positives and negatives. At threshold <i class="math">t</i>, the total cost is</p>
+<span class="eq">Cost(<i>t</i>) = <i>c</i><sub>FP</sub> · FP(<i>t</i>) + <i>c</i><sub>FN</sub> · FN(<i>t</i>) = <i>c</i><sub>FP</sub> · <i>N</i> · FPR(<i>t</i>) + <i>c</i><sub>FN</sub> · <i>P</i> · [1 − TPR(<i>t</i>)]</span>
+<p>If we hold the total cost constant at <i class="math">C</i> and rearrange the equation to solve for TPR, we get a straight line on the ROC chart:</p>
+<span class="eq">TPR = (<i>c</i><sub>FP</sub><i>N</i> / <i>c</i><sub>FN</sub><i>P</i>) · FPR + (1 − <i>C</i> / <i>c</i><sub>FN</sub><i>P</i>)</span>
+<p>A lower cost corresponds to a higher intercept (where the line crosses the vertical axis). The best threshold therefore lies on the highest line of slope <i class="math">c</i><sub>FP</sub><i class="math">N</i> / <i class="math">c</i><sub>FN</sub><i class="math">P</i> that still touches the ROC curve. The slope depends on only two ratios: the relative error cost <i class="math">c</i><sub>FP</sub> / <i class="math">c</i><sub>FN</sub> and the class ratio <i class="math">N</i> / <i class="math">P</i>.</p>
+<p>When the slope is 1, the lowest-cost point is the point with the largest value of TPR − FPR. This happens when the two error costs and the class sizes are equal, or more generally when <i class="math">c</i><sub>FP</sub><i class="math">N</i> = <i class="math">c</i><sub>FN</sub><i class="math">P</i>. The difference TPR − FPR is called <strong>Youden’s J statistic</strong>. Maximizing it is one special case of minimizing error cost.</p>
+
+<h2>Appendix B: the threshold for a calibrated probability</h2>
+<p>Suppose <i class="math">p</i> is the true probability that an animal is positive. If we catch it, we risk a false positive, with expected cost (1 − <i class="math">p</i>) · <i class="math">c</i><sub>FP</sub>. If we leave it, we risk a false negative, with expected cost <i class="math">p</i> · <i class="math">c</i><sub>FN</sub>. Catching it is the lower-cost choice when</p>
+<span class="eq"><i>p</i> · <i>c</i><sub>FN</sub> &gt; (1 − <i>p</i>) · <i>c</i><sub>FP</sub> &nbsp;⇔&nbsp; <i>p</i> &gt; <i>c</i><sub>FP</sub> / (<i>c</i><sub>FP</sub> + <i>c</i><sub>FN</sub>)</span>
+<p>The probability <i class="math">p</i> already reflects how common positives are in the population. So the formula must use probabilities that are calibrated for the location where we apply the threshold. Part 6 explains how to adjust probabilities when prevalence changes.</p>
+
+<h2>Further reading</h2>
+<ul class="tight">
+<li>Elkan, C. (2001). The foundations of cost-sensitive learning. <i>Proceedings of the 17th International Joint Conference on Artificial Intelligence</i>.</li>
+<li>Fawcett, T. (2006). An introduction to ROC analysis. <i>Pattern Recognition Letters</i>, 27(8), 861–874.</li>
+</ul>
+</section>
+
+<div class="pager"><a href="part-4-curves.html">Previous: Curves: ROC and precision-recall</a><a href="part-6-better-classifier.html">Next: Building a better classifier</a></div>
+<footer>Stratus Data learning series. Companion app: <a href="../app.html">Classification Metrics</a>.</footer>
+</main>
+<script>/* Canonical data: the same sonar readings are used in every part of the series. */
+const DATA = {
+  tuna:   [0.95, 0.90, 0.85, 0.80, 0.72, 0.65, 0.55, 0.45, 0.35, 0.25],
+  turtle: [0.75, 0.60, 0.48, 0.40, 0.30, 0.22, 0.18, 0.12, 0.08, 0.05]
+};
+// South Shoals: the same readings, ten turtles at every turtle reading.
+DATA.southTurtle = DATA.turtle.flatMap(s => Array(10).fill(s));
+
+function counts(pos, neg, t) {
+  const tp = pos.filter(s => s >= t).length, fp = neg.filter(s => s >= t).length;
+  return { tp, fn: pos.length - tp, fp, tn: neg.length - fp };
+}
+function metrics(c) {
+  const d = (a, b) => (b ? a / b : NaN);
+  const P = c.tp + c.fn, N = c.fp + c.tn;
+  return {
+    acc: d(c.tp + c.tn, P + N), sens: d(c.tp, P), spec: d(c.tn, N),
+    prec: d(c.tp, c.tp + c.fp), npv: d(c.tn, c.tn + c.fn),
+    fnr: d(c.fn, P), fpr: d(c.fp, N), fdr: d(c.fp, c.tp + c.fp), for_: d(c.fn, c.tn + c.fn)
+  };
+}
+const pct = (v, dp = 1) => (Number.isFinite(v) ? (v * 100).toFixed(dp).replace(/\.0$/, '') + '%' : 'undefined');
+
+/* Icons: one turtle (top view) and one tuna (side view), filled by outcome. */
+const ICON_DEFS = `
+<symbol id="i-turtle" viewBox="0 0 40 40">
+  <ellipse cx="20" cy="6.5" rx="4" ry="4.2"/>
+  <ellipse cx="8.5" cy="13" rx="7" ry="3.2" transform="rotate(-35 8.5 13)"/>
+  <ellipse cx="31.5" cy="13" rx="7" ry="3.2" transform="rotate(35 31.5 13)"/>
+  <ellipse cx="10.5" cy="31" rx="5.5" ry="2.8" transform="rotate(35 10.5 31)"/>
+  <ellipse cx="29.5" cy="31" rx="5.5" ry="2.8" transform="rotate(-35 29.5 31)"/>
+  <ellipse cx="20" cy="21.5" rx="10.5" ry="12.5"/>
+  <path d="M18 33 L20 38.5 L22 33 Z"/>
+</symbol>
+<symbol id="i-tuna" viewBox="0 0 48 24">
+  <path d="M3 12 C 8 4.5, 22 3, 33 9.5 L 44 3 L 41 12 L 44 21 L 33 14.5 C 22 21, 8 19.5, 3 12 Z"/>
+  <path d="M17 6 L 23 1.5 L 25 6.5 Z"/>
+  <path d="M18 17.5 L 23 22 L 24.5 17 Z"/>
+</symbol>`;
+function iconDefs() {
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${ICON_DEFS}</defs></svg>`;
+}
+// cls: 'tn' | 'fp' | 'fn' | 'tp' | 'plain'
+function useIcon(kind, cls, cx, cy, size) {
+  const w = kind === 'tuna' ? size * 1.25 : size, h = kind === 'tuna' ? size * 0.625 : size;
+  return `<use href="#i-${kind}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" style="fill:var(--${cls})"/>`;
+}
+
+/* Confusion matrix in the series layout: negatives on top, positives below,
+   negative predictions left, positive predictions right. */
+function cmHTML(c, opt = {}) {
+  const lab = opt.labels !== false;
+  const cell = (k, name, animal) =>
+    `<div class="cell ${k}"><small>${name}</small><b>${c[k]}</b>${lab ? `<small>${animal}</small>` : ''}</div>`;
+  return `<div class="cm" role="table" aria-label="Confusion matrix">
+    ${cell('tn', 'True negatives', 'turtles left out')}
+    <div class="gut v">Negatives (N) = ${c.tn + c.fp}</div>
+    ${cell('fp', 'False positives', 'turtles in the net')}
+    <div class="gut h">Negative predictions (NP) = ${c.tn + c.fn}</div>
+    <div class="hole"></div>
+    <div class="gut h">Positive predictions (PP) = ${c.fp + c.tp}</div>
+    ${cell('fn', 'False negatives', 'tuna left out')}
+    <div class="gut v">Positives (P) = ${c.fn + c.tp}</div>
+    ${cell('tp', 'True positives', 'tuna in the net')}
+  </div>`;
+}
+
+/* Extended confusion matrix: each outer box divides its neighbouring cell by
+   the total of that cell's row or column. */
+function chip(k) { return `<span class="chip ${k}"></span>`; }
+function xcmHTML(c) {
+  const m = metrics(c);
+  const out = (k, name, f, v, area) =>
+    `<div class="out ${k}" style="grid-area:${area}"><span class="n">${name}</span><span class="f">${f}</span><span class="v">${pct(v)}</span></div>`;
+  const cell = (k, name, area) =>
+    `<div class="cell ${k}" style="grid-area:${area}"><span>${name}</span><b>${c[k]}</b></div>`;
+  return `<div class="xcm-wrap"><div class="xcm">
+    ${out('tn', 'Negative predictive value', 'TN / NP', m.npv, '1/2/2/3')}
+    ${out('fp', 'False discovery rate', 'FP / PP', m.fdr, '1/4/2/5')}
+    ${out('tn', 'Specificity, true negative rate', 'TN / N', m.spec, '2/1/3/2')}
+    ${cell('tn', 'True negatives (TN)', '2/2/3/3')}
+    <div class="gut v" style="grid-area:2/3/3/4">Negatives (N)</div>
+    ${cell('fp', 'False positives (FP)', '2/4/3/5')}
+    ${out('fp', 'False positive rate', 'FP / N', m.fpr, '2/5/3/6')}
+    <div class="gut" style="grid-area:3/2/4/3">Negative predictions (NP)</div>
+    <div class="gut" style="grid-area:3/4/4/5">Positive predictions (PP)</div>
+    ${out('fn', 'False negative rate', 'FN / P', m.fnr, '4/1/5/2')}
+    ${cell('fn', 'False negatives (FN)', '4/2/5/3')}
+    <div class="gut v" style="grid-area:4/3/5/4">Positives (P)</div>
+    ${cell('tp', 'True positives (TP)', '4/4/5/5')}
+    ${out('tp', 'Sensitivity, recall, true positive rate', 'TP / P', m.sens, '4/5/5/6')}
+    ${out('fn', 'False omission rate', 'FN / NP', m.for_, '5/2/6/3')}
+    ${out('tp', 'Precision, positive predictive value', 'TP / PP', m.prec, '5/4/6/5')}
+  </div></div>`;
+}
+
+/* CSV downloads in the format the companion app accepts. */
+function downloadCSV(ground) {
+  const neg = ground === 'south' ? DATA.southTurtle : DATA.turtle;
+  const rows = DATA.tuna.map(s => [s, 'tuna']).concat(neg.map(s => [s, 'turtle'])).sort((a, b) => b[0] - a[0]);
+  const text = 'sonar_score,animal\n' + rows.map(r => r[0].toFixed(2) + ',' + r[1]).join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = ground === 'south' ? 'fishing_south_shoals.csv' : 'fishing_north_bank.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-download]');
+  if (b) downloadCSV(b.dataset.download);
+});
+document.querySelectorAll('[data-cm]').forEach(el => {
+  const [tn, fp, fn, tp] = el.dataset.cm.split(',').map(Number);
+  el.innerHTML = el.hasAttribute('data-extended') ? xcmHTML({ tn, fp, fn, tp }) : cmHTML({ tn, fp, fn, tp });
+});
+
+/* ---------- Shared helpers for Parts 4 to 6 ---------- */
+// Lineup of animals ordered by reading, coloured by outcome at threshold t.
+function lineupSVG(tuna, turtle, t, opts = {}) {
+  const animals = tuna.map(s => ({ s, kind: 'tuna' })).concat(turtle.map(s => ({ s, kind: 'turtle' }))).sort((a, b) => a.s - b.s);
+  const W = 780, X0 = 38, STEP = (W - 2 * X0) / (animals.length - 1);
+  let g = '';
+  animals.forEach((a, i) => {
+    const x = X0 + i * STEP, caught = a.s >= t;
+    const cls = a.kind === 'tuna' ? (caught ? 'tp' : 'fn') : (caught ? 'fp' : 'tn');
+    g += useIcon(a.kind, cls, x, 40, a.kind === 'tuna' ? 28 : 30);
+    g += `<text x="${x}" y="82" font-size="11" text-anchor="middle">${a.s.toFixed(2)}</text>`;
+  });
+  const k = animals.findIndex(a => a.s >= t), idx = k === -1 ? animals.length : k;
+  const xt = idx === 0 ? X0 - STEP / 2 : idx === animals.length ? W - X0 + STEP / 2 : X0 + (idx - 0.5) * STEP;
+  g += `<line x1="${xt}" x2="${xt}" y1="6" y2="94" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/>`;
+  g += `<text x="${xt - 8}" y="114" font-size="13" text-anchor="end" style="fill:var(--muted)">Left in the water</text>`;
+  g += `<text x="${xt + 8}" y="114" font-size="13" style="fill:var(--muted)">In the net</text>`;
+  return `<svg viewBox="0 0 ${W} 122" role="img" aria-label="${opts.label || 'Animals ordered by sonar reading'} with the threshold at ${t.toFixed(2)}">${g}</svg>`;
+}
+
+// Threshold sweep: one row per animal added to the net, from the highest reading down.
+function sweep(tuna, turtle) {
+  const all = tuna.map(s => [s, 1]).concat(turtle.map(s => [s, 0])).sort((a, b) => b[0] - a[0]);
+  const P = tuna.length, N = turtle.length;
+  let tp = 0, fp = 0;
+  const rows = [{ s: Infinity, tp: 0, fp: 0, tpr: 0, fpr: 0, prec: NaN }];
+  all.forEach(([s, l]) => {
+    tp += l; fp += 1 - l;
+    rows.push({ s, tuna: !!l, tp, fp, tpr: tp / P, fpr: fp / N, prec: tp / (tp + fp) });
+  });
+  return rows;
+}
+const auc = (pos, neg) => pos.reduce((a, p) => a + neg.reduce((b, n) => b + (p > n ? 1 : p === n ? 0.5 : 0), 0), 0) / (pos.length * neg.length);
+
+// Small line chart. Coordinates are in data units.
+function chartSVG(o) {
+  const W = o.w || 400, H = o.h || 360, L = 58, R = W - 16, T = 14, B = H - 52;
+  const x0 = o.xmin ?? 0, x1 = o.xmax ?? 1, y0 = o.ymin ?? 0, y1 = o.ymax ?? 1;
+  const sx = x => L + (x - x0) / (x1 - x0) * (R - L), sy = y => B - (y - y0) / (y1 - y0) * (B - T);
+  const fx = o.fmtX || (v => v.toFixed(1)), fy = o.fmtY || (v => Math.round(v * 100) + '%');
+  let g = '';
+  (o.yticks || [0, .25, .5, .75, 1]).forEach(v => {
+    g += `<line x1="${L}" x2="${R}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--border)"/>`;
+    g += `<text x="${L - 7}" y="${sy(v) + 4}" font-size="12" text-anchor="end">${fy(v)}</text>`;
+  });
+  (o.xticks || [0, .2, .4, .6, .8, 1]).forEach(v => {
+    g += `<text x="${sx(v)}" y="${B + 18}" font-size="12" text-anchor="middle">${fx(v)}</text>`;
+  });
+  g += `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="var(--border-strong)"/>`;
+  g += `<text x="${(L + R) / 2}" y="${B + 40}" font-size="13" text-anchor="middle" style="fill:var(--muted)">${o.xlab || ''}</text>`;
+  g += `<text transform="translate(14 ${(T + B) / 2}) rotate(-90)" font-size="13" text-anchor="middle" style="fill:var(--muted)">${o.ylab || ''}</text>`;
+  const clip = `c${Math.random().toString(36).slice(2, 8)}`;
+  g += `<clipPath id="${clip}"><rect x="${L - 5}" y="${T - 5}" width="${R - L + 10}" height="${B - T + 10}"/></clipPath><g clip-path="url(#${clip})">`;
+  (o.lines || []).forEach(l => {
+    g += `<line x1="${sx(l.x1)}" y1="${sy(l.y1)}" x2="${sx(l.x2)}" y2="${sy(l.y2)}" stroke="${l.color || 'var(--muted)'}" stroke-width="${l.width || 1.5}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ''}/>`;
+  });
+  (o.series || []).forEach(s => {
+    const pts = s.pts.filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])).map(p => `${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round"/>`;
+    if (s.dots) s.pts.forEach(p => { if (Number.isFinite(p[1])) g += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3.2" fill="${s.color}"/>`; });
+  });
+  g += '</g>';
+  (o.markers || []).forEach(m => {
+    g += `<circle cx="${sx(m.x)}" cy="${sy(m.y)}" r="${m.r || 7}" fill="${m.color || 'var(--navy)'}" stroke="var(--bg)" stroke-width="2"/>`;
+  });
+  (o.labels || []).forEach(t => {
+    g += `<text x="${sx(t.x)}" y="${sy(t.y)}" font-size="12" text-anchor="${t.anchor || 'start'}" style="fill:${t.color || 'var(--muted)'}">${t.text}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria || ''}">${g}</svg>`;
+}
+const money = v => '$' + Math.round(v).toLocaleString('en-US');
+
+document.body.insertAdjacentHTML('afterbegin', iconDefs());
+(function () {
+  const $ = id => document.getElementById(id);
+  let loc = 'north';
+  const neg = () => (loc === 'south' ? DATA.southTurtle : DATA.turtle);
+  const cost = (t, cfp, cfn) => { const c = counts(DATA.tuna, neg(), t); return { c, v: cfp * c.fp + cfn * c.fn }; };
+  function bestT(cfp, cfn) {
+    // candidate thresholds: each distinct reading, plus "above everything"
+    const cands = [1.0].concat(Array.from(new Set(DATA.tuna.concat(DATA.turtle))).sort((a, b) => b - a));
+    let best = null;
+    cands.forEach(t => { const r = cost(t, cfp, cfn); if (!best || r.v < best.v - 1e-9) best = { t, ...r }; });
+    return best;
+  }
+  function draw() {
+    const cfp = +$('c-fp').value, cfn = +$('c-fn').value, t = +$('c-t').value;
+    $('c-fp-out').textContent = money(cfp); $('c-fn-out').textContent = money(cfn); $('c-t-out').textContent = t.toFixed(2);
+    $('c-lineup').innerHTML = lineupSVG(DATA.tuna, DATA.turtle, t, { label: 'Animals ordered by sonar reading' });
+    const cur = cost(t, cfp, cfn), b = bestT(cfp, cfn);
+    // cost chart
+    const grid = Array.from({ length: 201 }, (_, i) => i / 200);
+    const pts = grid.map(x => [x, cost(x, cfp, cfn).v]);
+    const ymax = Math.max(1, ...pts.map(p => p[1])) * 1.05;
+    const step = niceStep(ymax / 4);
+    const yt = []; for (let v = 0; v <= ymax; v += step) yt.push(v);
+    $('c-cost').innerHTML = chartSVG({
+      w: 380, h: 360, ymin: 0, ymax, yticks: yt, fmtY: v => v === 0 ? '$0' : v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : money(v),
+      xlab: 'Threshold', ylab: 'Total cost',
+      series: [{ pts, color: 'var(--m-acc)' }],
+      markers: [{ x: b.t > 0.99 ? 1 : b.t, y: b.v, color: 'var(--m-spec)', r: 8 }, { x: t, y: cur.v }],
+      aria: 'Total cost plotted against the threshold'
+    });
+    // ROC with lowest-cost line
+    const rows = sweep(DATA.tuna, neg()), P = DATA.tuna.length, N = neg().length;
+    const bm = metrics(b.c), cm = metrics(cur.c);
+    const lines = [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }];
+    if (cfn > 0) {
+      const m = cfp * N / (cfn * P), x0 = bm.fpr, y0 = bm.sens;
+      lines.push({ x1: x0 - 2, y1: y0 - 2 * m, x2: x0 + 2, y2: y0 + 2 * m, dash: '7 4', color: 'var(--m-spec)', width: 2 });
+    } else lines.push({ x1: bm.fpr, y1: -1, x2: bm.fpr, y2: 2, dash: '7 4', color: 'var(--m-spec)', width: 2 });
+    $('c-roc').innerHTML = chartSVG({
+      w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate', lines,
+      series: [{ pts: rows.map(r => [r.fpr, r.tpr]), color: 'var(--m-sens)' }],
+      markers: [{ x: bm.fpr, y: bm.sens, color: 'var(--m-spec)', r: 8 }, { x: cm.fpr, y: cm.sens }],
+      aria: 'ROC curve with the lowest-cost line'
+    });
+    const where = loc === 'south' ? ' At South Shoals, each turtle shown in the lineup stands for 10 turtles.' : '';
+    const bt = b.t > 0.99 ? 'an empty net (threshold above 0.95)' : `a threshold of <b>${b.t.toFixed(2)}</b>`;
+    $('c-stat').innerHTML =
+      `Current threshold ${t.toFixed(2)}: ${cur.c.fp} ${cur.c.fp === 1 ? 'turtle' : 'turtles'} in the net and ${cur.c.fn} tuna missed, for a total cost of <b>${money(cur.v)}</b>. ` +
+      `Lowest cost: <b>${money(b.v)}</b> with ${bt} (${b.c.tp} tuna and ${b.c.fp} ${b.c.fp === 1 ? 'turtle' : 'turtles'} in the net).${where}`;
+    $('c-best').onclick = () => { $('c-t').value = b.t > 0.99 ? 1 : b.t; draw(); };
+  }
+  function niceStep(x) {
+    const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  ['c-fp', 'c-fn', 'c-t'].forEach(id => $(id).addEventListener('input', draw));
+  document.querySelectorAll('[data-loc]').forEach(btn => btn.addEventListener('click', () => {
+    loc = btn.dataset.loc;
+    document.querySelectorAll('[data-loc]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    draw();
+  }));
+  draw();
+})();
+</script>
+</body>
+</html>
