@@ -283,8 +283,21 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
 .tab-panel { padding: 14px 16px 16px; }
 .class-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
 .class-cols input[type=number] { width: 72px; }
+/* Compact rows: label, then slider or number box, then value */
+.class-cols .group-title { margin-bottom: 6px; }
+.class-cols .control { display: grid; grid-template-columns: 52px minmax(0, 1fr) 32px; align-items: center; column-gap: 6px; margin-bottom: 6px; }
+.class-cols .control:last-child { margin-bottom: 0; }
+.class-cols .control-head { display: contents; }
+.class-cols .control-head label { grid-column: 1; }
+.class-cols .control-head output { grid-column: 3; text-align: right; }
+.class-cols .control-head input[type=number] { grid-column: 2 / 4; justify-self: end; width: 72px; }
+.class-cols input[type=range] { grid-column: 2; grid-row: 1; }
+.class-cols .control-head label, .class-cols .control-head output { grid-row: 1; }
+.class-cols .control-head label { white-space: nowrap; font-size: 13px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .plot.plot-mini { height: 180px; margin-top: 8px; }
+.suggest-toggle { margin: 0; font-weight: 500; font-size: 14px; }
+#strategy-body { margin-top: 12px; }
 .strategy-row { margin-bottom: 10px; }
 .strategy-row .hint { margin-top: 4px; }
 .strategy-inputs .control-head { margin: 0; align-items: center; }
@@ -303,18 +316,17 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
   header { flex: none; padding: 10px 24px; row-gap: 2px; }
   header .logo { height: 40px; }
   .page { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: 16px 24px; gap: 16px; }
-  .sidebar { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  .sidebar { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }   /* scrolls on its own when taller than the window */
   .cm-card { flex: none; padding: 12px 14px; }
   .cm-cell { min-height: 58px; padding: 4px 3px; }
   .cm-cell .value { font-size: 16px; margin-top: 2px; }
   .cm-cell.count .value { font-size: 20px; }
-  .controls { flex: 1; min-height: 0; }
-  .tab-panel { flex: 1; min-height: 0; overflow-y: auto; }
-  /* The cost chart fills whatever height the threshold tab has left */
-  #panel-threshold:not([hidden]) { display: flex; flex-direction: column; }
-  #strategy-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #strategy-card > * { flex: none; }
-  #strategy-card > #plot-cost { flex: 1 1 140px; min-height: 140px; height: auto; }
+  .inputs-card { flex: none; padding: 12px 14px; }
+  .controls { flex: none; }
+  .cm-card { flex: none; }   /* sized to its content, shrinks and scrolls when space runs out */
+  .dropzone { padding: 12px; }
+  .summary b { font-size: 16px; }
+  #strategy-card > #plot-cost { height: 180px; }
   .main { min-height: 0; height: 100%; }
   .plots { height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .plots .card { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; }
@@ -363,14 +375,9 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       </div>
     </section>
 
-    <section class="card controls">
-      <div class="tabs" role="tablist" aria-label="Controls">
-        <button type="button" role="tab" id="tab-inputs" data-tab="inputs" aria-controls="panel-inputs" aria-selected="true">Inputs</button>
-        <button type="button" role="tab" id="tab-threshold" data-tab="threshold" aria-controls="panel-threshold" aria-selected="false" tabindex="-1">Threshold</button>
-        <button type="button" role="tab" id="tab-metrics" data-tab="metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Plotted metrics</button>
-      </div>
-      <div class="tab-panel" id="panel-inputs" role="tabpanel" aria-labelledby="tab-inputs">
-        <div id="sim-card"><div class="class-cols">
+    <section class="card inputs-card">
+        <div id="sim-card">
+          <h2>Distributions</h2><div class="class-cols">
         <div>
 
       <p class="group-title"><span class="swatch" style="background:var(--tn)"></span>Negative class</p>
@@ -410,6 +417,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       </div>
         </div>
         <div id="data-card" hidden>
+          <h2>Data</h2>
       <label class="dropzone" id="dropzone">
         <input id="csv-file" type="file" accept=".csv,text/csv,text/plain" hidden>
         <strong>Choose a CSV file</strong> or drag it here
@@ -440,9 +448,17 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       </details>
     
         </div>
+          </section>
+
+    <section class="card controls">
+      <div class="tabs" role="tablist" aria-label="Controls">
+        <button type="button" role="tab" id="tab-threshold" data-tab="threshold" aria-controls="panel-threshold" aria-selected="true">Threshold</button>
+        <button type="button" role="tab" id="tab-metrics" data-tab="metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Plotted metrics</button>
       </div>
-      <div class="tab-panel" id="panel-threshold" role="tabpanel" aria-labelledby="tab-threshold" hidden>
+      <div class="tab-panel" id="panel-threshold" role="tabpanel" aria-labelledby="tab-threshold">
         <div id="strategy-card">
+          <label class="check suggest-toggle"><input id="suggest-on" type="checkbox" checked>Show the suggestion on the charts</label>
+          <div id="strategy-body">
           <div class="control strategy-row">
             <div class="control-head">
               <label for="strategy">Strategy</label>
@@ -472,6 +488,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
           </div>
           <div id="plot-cost" class="plot plot-mini" aria-label="Total cost by threshold"></div>
           <p class="hint" id="calibrated" hidden></p>
+          </div>
         </div>
       </div>
       <div class="tab-panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" hidden>
@@ -1051,7 +1068,7 @@ function drawCurve(id, x, y, xTitle, yTitle, extra) {
   if (extra.diagonal) series.unshift({ x: [0, 1], y: [0, 1], color: '#b0b0b0', width: 1, dash: '2 3' });
   if (extra.iso) series.push(extra.iso);
   const markers = [{ x: x[i], y: y[i] }];
-  if (suggestion && suggestion.ok) markers.unshift({ x: x[suggestion.idx], y: y[suggestion.idx], color: SUGGEST, r: 6.5 });
+  if (suggestOn() && suggestion && suggestion.ok) markers.unshift({ x: x[suggestion.idx], y: y[suggestion.idx], color: SUGGEST, r: 6.5 });
   const el = document.getElementById(id);
   el._curve = { x, y, xTitle, yTitle };
   drawChart(el, {
@@ -1079,7 +1096,7 @@ const STRATEGY_HINTS = {
   fpr: 'Lowest threshold that flags no more than this share of negatives.',
   capacity: 'Lowest threshold that flags no more than this many cases.',
 };
-const strategyInputs = ['cost-fp', 'cost-fn', 'target-recall', 'max-fnr', 'max-fpr', 'capacity'];
+const strategyInputs = ['suggest-on', 'cost-fp', 'cost-fn', 'target-recall', 'max-fnr', 'max-fpr', 'capacity'];
 const strategySelect = document.getElementById('strategy');
 let suggestion = null;   // { ok, idx, msg }
 
@@ -1088,12 +1105,15 @@ try {
   const saved = JSON.parse(localStorage.getItem(STRATEGY_KEY));
   if (saved) {
     if (STRATEGY_HINTS[saved.strategy]) strategySelect.value = saved.strategy;
-    strategyInputs.forEach(id => { if (saved[id] !== undefined) document.getElementById(id).value = saved[id]; });
+    strategyInputs.forEach(id => {
+      const el = document.getElementById(id);
+      if (saved[id] !== undefined) { if (el.type === 'checkbox') el.checked = saved[id]; else el.value = saved[id]; }
+    });
   }
 } catch (e) { /* storage unavailable */ }
 function saveStrategy() {
   const out = { strategy: strategySelect.value };
-  strategyInputs.forEach(id => { out[id] = document.getElementById(id).value; });
+  strategyInputs.forEach(id => { const el = document.getElementById(id); out[id] = el.type === 'checkbox' ? el.checked : el.value; });
   try { localStorage.setItem(STRATEGY_KEY, JSON.stringify(out)); } catch (e) { /* storage unavailable */ }
 }
 const numIn = id => { const v = document.getElementById(id).valueAsNumber; return isFinite(v) && v >= 0 ? v : NaN; };
@@ -1108,6 +1128,8 @@ function plateauEnd(i) {
   return i;
 }
 
+// The toggle only controls the marks on the four main charts. The panel always shows the suggestion.
+const suggestOn = () => document.getElementById('suggest-on').checked;
 function computeSuggestion() {
   const kind = strategySelect.value, n = X.length;
   const fail = msg => ({ ok: false, msg });
@@ -1148,11 +1170,11 @@ function computeSuggestion() {
   return fail('Every threshold flags more cases than this capacity.');
 }
 
-const suggestionGuides = () => (suggestion && suggestion.ok ? [{ x: X[suggestion.idx], color: SUGGEST, label: 'Suggested' }] : []);
+const suggestionGuides = () => (suggestOn() && suggestion && suggestion.ok ? [{ x: X[suggestion.idx], color: SUGGEST, label: 'Suggested' }] : []);
 
 // Equal-cost line through the lowest-cost point on the ROC chart (tutorial Part 5, Appendix A)
 function isoCostLine() {
-  if (!suggestion || !suggestion.ok || strategySelect.value !== 'cost') return null;
+  if (!suggestOn() || !suggestion || !suggestion.ok || strategySelect.value !== 'cost') return null;
   const c = costs(), i = suggestion.idx;
   const P = curves.tp[i] + curves.fn[i], N = curves.fp[i] + curves.tn[i];
   const slope = (c.cfp * N) / (c.cfn * P);
@@ -1224,7 +1246,7 @@ function refreshSuggestion() {
   updateStrategyPanel();
 }
 strategySelect.addEventListener('change', refreshSuggestion);
-strategyInputs.forEach(id => document.getElementById(id).addEventListener('input', refreshSuggestion));
+strategyInputs.forEach(id => document.getElementById(id).addEventListener(id === 'suggest-on' ? 'change' : 'input', refreshSuggestion));
 document.getElementById('apply-suggestion').addEventListener('click', () => {
   if (suggestion && suggestion.ok) setThreshold(suggestion.idx);
 });
@@ -1727,8 +1749,6 @@ tabButtons.forEach((t, k) => {
   });
 });
 try { const t = localStorage.getItem('cm-tab-v1'); if (tabButtons.some(b => b.dataset.tab === t)) selectTab(t); } catch (e) { /* storage unavailable */ }
-// Switching data source shows its inputs
-document.querySelectorAll('.mode-toggle button').forEach(b => b.addEventListener('click', () => selectTab('inputs')));
 
 })();
 </script>

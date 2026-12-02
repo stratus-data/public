@@ -25,7 +25,7 @@ In both modes, drag the threshold line to see how the results change. The app sh
 - Precision-recall curve
 - Metrics by threshold
 
-The controls sit in three tabs below the confusion matrix: **Inputs**, **Threshold** and **Plotted metrics**. On large screens, the page fits the window without scrolling.
+The inputs sit in their own block below the confusion matrix. The **Threshold** and **Plotted metrics** controls sit in two tabs below the inputs. On large screens, the charts fit the window and the left column scrolls on its own.
 
 The **Threshold** tab suggests a threshold with one of five strategies from tutorial Part 5:
 
@@ -35,7 +35,7 @@ The **Threshold** tab suggests a threshold with one of five strategies from tuto
 - **False positive rate limit.** Flag no more than a set share of negatives.
 - **Capacity limit.** Flag no more than a set number of cases.
 
-A green dashed line marks the suggestion on each chart. Click **Apply** to move the threshold there.
+A green dashed line marks the suggestion on each chart. Turn off **Show the suggestion on the charts** to hide these marks. Click **Apply** to move the threshold there.
 
 ## The tutorial
 
