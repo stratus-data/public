@@ -48,5 +48,5 @@ A static file server also works. Serve the repo from its root. Then `tutorial/` 
 ## Notes
 
 - All links are relative.
-- Plotly and Google Fonts load from a CDN.
+- Charts are drawn as inline SVG. Google Fonts load from a CDN.
 - The tutorial's CSV downloads use the `sonar_score,animal` format that the app accepts.

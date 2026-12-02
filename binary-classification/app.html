@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Asap:wght@400;500;600;700&family=Libre+Baskerville:ital@1&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.1.1/plotly.min.js"></script>
 <style>
 /* Stratus Data brand styleguide (Rev 3) */
 :root {
@@ -112,7 +111,14 @@ input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: 1px
 .check input { margin-top: 2px; accent-color: var(--accent); }
 
 /* ---------- Plots ---------- */
-.plot { width: 100%; height: 360px; }
+.plot { position: relative; width: 100%; height: 360px; overflow: hidden; }
+.plot svg { position: absolute; left: 0; top: 0; display: block; font-family: Asap, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+.plot .tip {
+  position: absolute; z-index: 2; pointer-events: none; padding: 6px 9px; font-size: 12px; line-height: 1.5;
+  color: var(--brand-indigo); background: #fff; border: 1px solid var(--border-strong); border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(25, 22, 51, 0.15); white-space: nowrap;
+}
+.plot .tip .sw { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; }
 .plot.draggable { touch-action: pan-y; }   /* horizontal touch drags move the threshold */
 .plot.in-plot, .plot.in-plot * { cursor: crosshair !important; }   /* click to snap the threshold here */
 .plot.near-threshold, .plot.near-threshold *, body.dragging-threshold, body.dragging-threshold * { cursor: ew-resize !important; }
@@ -646,28 +652,128 @@ function updateResults() {
 /* ================================================================
    Charts
    ================================================================ */
-const CONFIG = {
-  displaylogo: false, responsive: true,
-  modeBarButtonsToRemove: ['zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
-};
-const FONT = { family: 'Asap, system-ui, -apple-system, Segoe UI, Roboto, sans-serif', size: 12, color: '#2a225e' };
-const GRID = '#ebebee';
+const FONT_FAMILY = 'Asap, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+const INK = '#2a225e', GRID = '#ebebee', BRAND = '#2e2e84';
 const MARGIN = { l: 56, r: 16, t: 28, b: 44 };     // shared so the two top charts align
-const LEGEND_TOP = { orientation: 'h', x: 0, xanchor: 'left', y: 1.02, yanchor: 'bottom' };
-const axis = (title, extra) => Object.assign({ title: { text: title }, gridcolor: GRID, zeroline: false }, extra);
-const thresholdLine = () => [{
-  type: 'line', xref: 'x', yref: 'paper', x0: X[state.idx], x1: X[state.idx], y0: 0, y1: 1,
-  line: { color: '#2e2e84', width: 2 },
-}];
-// Threshold value printed beside the top of the line. Flips to the left side near the right edge.
-const thresholdLabel = () => {
-  const x = X[state.idx], right = (x - domain.lo) / (domain.hi - domain.lo) > 0.85;
-  return [{
-    x, xref: 'x', y: 1, yref: 'paper', yanchor: 'top', xanchor: right ? 'right' : 'left', xshift: right ? -4 : 4,
-    text: '<b>' + fmtT(x) + '</b>', showarrow: false, font: { size: 12, color: '#2e2e84' },
-    bgcolor: 'rgba(255,255,255,0.85)', borderpad: 2,
-  }];
-};
+
+// Small SVG chart engine. Each chart is described by a spec and redrawn from scratch.
+function niceStep(raw) {
+  const pow = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / pow;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * pow;
+}
+function niceTicks(lo, hi, n) {
+  const step = niceStep((hi - lo) / Math.max(2, n)), out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  return { ticks: out, step };
+}
+function fmtTick(v, step) {
+  const d = step >= 1 ? 0 : Math.ceil(-Math.log10(step) - 1e-9);
+  return (+v.toFixed(d)).toString();
+}
+// Path through (xs, ys). Breaks the line at non-finite values. step = horizontal then vertical.
+function linePath(xs, ys, sx, sy, step) {
+  let d = '', pen = false;
+  for (let i = 0; i < xs.length; i++) {
+    if (!isFinite(ys[i])) { pen = false; continue; }
+    const px = sx(xs[i]).toFixed(1), py = sy(ys[i]).toFixed(1);
+    d += !pen ? 'M' + px + ' ' + py : step ? 'H' + px + 'V' + py : 'L' + px + ' ' + py;
+    pen = true;
+  }
+  return d;
+}
+
+function drawChart(el, s) {
+  el._spec = s;
+  if (!el.firstChild) el.innerHTML = '<svg role="img"></svg><div class="tip" hidden></div>';
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;                                  // hidden. The resize observer draws it later.
+  // Legend items wrap onto more rows when they do not fit. The top margin grows to make room.
+  let m = s.margin, rows = 1;
+  const slots = [];
+  if (s.legend) {
+    let lx = m.l, row = 0;
+    s.legend.forEach(it => {
+      const w = 20 + it.name.length * 6.6 + 16;
+      if (lx + w > W - m.r + 16 && lx > m.l) { row++; lx = m.l; }
+      slots.push({ lx, row }); lx += w;
+    });
+    rows = row + 1;
+    m = Object.assign({}, m, { t: m.t + (rows - 1) * 18 });
+  }
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const [x0, x1] = s.xRange, [y0, y1] = s.yRange, [z0, z1] = s.y2Range || [0, 1];
+  const sx = v => m.l + (v - x0) / (x1 - x0) * pw;
+  const sy = v => m.t + ph - (v - y0) / (y1 - y0) * ph;
+  const sy2 = v => m.t + ph - (v - z0) / (z1 - z0) * ph;
+  const clip = 'clip-' + el.id;
+  const bottom = m.t + ph;
+  let g = `<defs><clipPath id="${clip}"><rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+
+  // Grid and tick labels
+  const xt = niceTicks(x0, x1, Math.round(pw / 90)), yt = niceTicks(y0, y1, Math.round(ph / 60));
+  g += `<g stroke="${GRID}" stroke-width="1">`;
+  xt.ticks.forEach(v => { g += `<line x1="${sx(v).toFixed(1)}" x2="${sx(v).toFixed(1)}" y1="${m.t}" y2="${bottom}"/>`; });
+  yt.ticks.forEach(v => { g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${sy(v).toFixed(1)}" y2="${sy(v).toFixed(1)}"/>`; });
+  g += '</g>';
+  g += `<g fill="${INK}" font-size="12">`;
+  xt.ticks.forEach(v => { g += `<text x="${sx(v).toFixed(1)}" y="${bottom + 16}" text-anchor="middle">${fmtTick(v, xt.step)}</text>`; });
+  yt.ticks.forEach(v => { g += `<text x="${m.l - 8}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${fmtTick(v, yt.step)}</text>`; });
+  if (s.y2Range) {
+    const zt = niceTicks(z0, z1, Math.round(ph / 60));
+    zt.ticks.forEach(v => { g += `<text x="${m.l + pw + 8}" y="${(sy2(v) + 4).toFixed(1)}" text-anchor="start">${fmtTick(v, zt.step)}</text>`; });
+    g += `<text transform="translate(${W - 12} ${m.t + ph / 2}) rotate(90)" text-anchor="middle">${s.y2Title}</text>`;
+  }
+  if (s.xTitle) g += `<text x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle">${s.xTitle}</text>`;
+  if (s.yTitle) g += `<text transform="translate(14 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle">${s.yTitle}</text>`;
+  g += '</g>';
+
+  // Series, clipped to the plot area
+  g += `<g clip-path="url(#${clip})" fill="none" stroke-linejoin="round">`;
+  s.series.forEach(r => {
+    const f = r.axis === 'y2' ? sy2 : sy, d = linePath(r.x, r.y, sx, f, r.step);
+    if (r.fill && d) g += `<path d="${d}V${f(0).toFixed(1)}H${sx(r.x[0]).toFixed(1)}Z" fill="${r.color}" fill-opacity="0.5" stroke="none"/>`;
+    g += `<path d="${d}" stroke="${r.color}" stroke-width="${r.width || 2}"${r.dash ? ` stroke-dasharray="${r.dash}"` : ''}/>`;
+  });
+  if (s.threshold) {
+    const tx = sx(s.threshold.x).toFixed(1);
+    g += `<line x1="${tx}" x2="${tx}" y1="${m.t}" y2="${bottom}" stroke="${BRAND}" stroke-width="2"/>`;
+  }
+  g += '</g>';
+
+  // Threshold value beside the top of the line. Flips to the left near the right edge.
+  if (s.threshold) {
+    const tx = sx(s.threshold.x), right = (s.threshold.x - x0) / (x1 - x0) > 0.85;
+    const label = s.threshold.label, w = label.length * 7.4 + 6;
+    const lx = right ? tx - 4 - w : tx + 4;
+    g += `<rect x="${lx.toFixed(1)}" y="${m.t + 1}" width="${w.toFixed(1)}" height="18" fill="#fff" fill-opacity="0.85"/>` +
+         `<text x="${(lx + w / 2).toFixed(1)}" y="${m.t + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="${BRAND}">${label}</text>`;
+  }
+  (s.markers || []).forEach(k => {
+    g += `<circle cx="${sx(k.x).toFixed(1)}" cy="${sy(k.y).toFixed(1)}" r="5.5" fill="${BRAND}" stroke="#fff" stroke-width="2"/>`;
+  });
+  if (s.badge) {
+    const b = s.badge, w = b.text.length * 8.2 + 10, bx = sx(b.x) - w, by = sy(b.y) - 24;
+    g += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="24" fill="#fff" stroke="#e3e6ea"/>` +
+         `<text x="${(bx + w / 2).toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="700" fill="${BRAND}">${b.text}</text>`;
+  }
+  if (s.note) g += `<text x="${m.l + pw / 2}" y="${m.t + ph / 2}" text-anchor="middle" fill="#6b7280">${s.note}</text>`;
+
+  // Legend above the plot
+  if (s.legend) {
+    s.legend.forEach((it, k) => {
+      const lx = slots[k].lx, top = m.t - 20 - (rows - 1 - slots[k].row) * 18;
+      g += `<rect x="${lx}" y="${top}" width="14" height="10" fill="${it.color}" fill-opacity="0.5" stroke="${it.color}" stroke-width="2"/>` +
+           `<text x="${lx + 20}" y="${top + 9}" fill="${INK}" font-size="12">${it.name}</text>`;
+    });
+  }
+
+  const svg = el.querySelector('svg');
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  el._geo = { m, pw, ph, sx, sy, sy2, x0, x1 };
+  el._area = { left: m.l, top: m.t, w: pw, h: ph, r0: x0, r1: x1 };
+}
 
 // Histogram counts per bin for one class, returned as a step function over X
 function histogramAt(scores, bins) {
@@ -690,23 +796,20 @@ function drawDistribution() {
     negY = x => pdf(x, wn, kn) * sn;
     posY = x => pdf(x, wp, kp) * sp;
   }
-  const area = (x, y, name, color) => ({
-    type: 'scatter', mode: 'lines', x, y, name, fill: 'tozeroy',
-    line: { color, width: 2, shape: isData ? 'hv' : 'linear' },
-    hoverinfo: 'none',   // fill defaults to the line color at 50% opacity, as in app.py
+  const area = (x, f, name, color) => ({ x, y: x.map(f), name, color, fill: true, width: 2, step: isData });
+  const series = [
+    area(Xn, negY, 'True negatives',  '#C0E5A2'),
+    area(Xp, negY, 'False positives', '#FFE99F'),
+    area(Xn, posY, 'False negatives', '#FFB3A8'),
+    area(Xp, posY, 'True positives',  '#B9E0F6'),
+  ];
+  let ymax = 0;
+  series.forEach(r => r.y.forEach(v => { if (isFinite(v) && v > ymax) ymax = v; }));
+  drawChart(document.getElementById('plot-distributions'), {
+    margin: MARGIN, xRange: [domain.lo, domain.hi], yRange: [0, ymax * 1.05 || 1],
+    xTitle: '', yTitle: isData ? 'Count per bin' : 'Density × sample size',
+    series, legend: series, threshold: { x: X[idx], label: fmtT(X[idx]) },
   });
-  Plotly.react('plot-distributions', [
-    area(Xn, Xn.map(negY), 'True negatives',  '#C0E5A2'),
-    area(Xp, Xp.map(negY), 'False positives', '#FFE99F'),
-    area(Xn, Xn.map(posY), 'False negatives', '#FFB3A8'),
-    area(Xp, Xp.map(posY), 'True positives',  '#B9E0F6'),
-  ], {
-    font: FONT, margin: MARGIN, legend: LEGEND_TOP, hovermode: 'x', dragmode: false,
-    xaxis: axis('', { range: [domain.lo, domain.hi], showticklabels: true }),
-    yaxis: axis(isData ? 'Count per bin' : 'Density × sample size', { rangemode: 'tozero' }),
-    shapes: thresholdLine(), annotations: thresholdLabel(),
-    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
-  }, CONFIG);
 }
 
 // Every value in the confusion matrix that can be plotted. Counts use the right-hand axis.
@@ -746,46 +849,35 @@ function savePrefs() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(plotPrefs)); } catch (e) { /* storage unavailable */ }
 }
 
-function drawMetrics() {
+function redrawMetricsChart() {
   const chosen = METRICS.filter(m => plotPrefs.selected.includes(m.key));
-  const hasCounts = chosen.some(m => m.count);
-  const hasRates = chosen.some(m => !m.count);
-  const countAxis = hasRates ? 'y2' : 'y';   // counts get their own right-hand axis only when rates share the chart
-  const traces = chosen.map(m => ({
-    type: 'scatter', mode: 'lines', x: X, y: curves[m.key], name: m.name,
-    line: { color: plotPrefs.colors[m.key], width: 2, dash: m.count ? 'dash' : 'solid' },
-    yaxis: m.count ? countAxis : 'y',
-    hovertemplate: m.count ? '%{y:.0f}' : '%{y:.2f}',
+  const rates = chosen.filter(m => !m.count), counts = chosen.filter(m => m.count);
+  const hasCounts = counts.length > 0, hasRates = rates.length > 0;
+  const series = chosen.map(m => ({
+    x: X, y: curves[m.key], color: plotPrefs.colors[m.key], width: 2, dash: m.count ? '6 4' : '',
+    axis: m.count && hasRates ? 'y2' : 'y',   // counts get their own right-hand axis only when rates share the chart
   }));
-
   // MCC ranges from -1 to 1. Extend the rate axis below 0 only when a plotted rate goes negative.
-  const rateMin = Math.min(0, ...chosen.filter(m => !m.count).flatMap(m => curves[m.key].filter(isFinite)));
-  const layout = {
+  const rateMin = Math.min(0, ...rates.flatMap(m => curves[m.key].filter(isFinite)));
+  const countMax = Math.max(1, ...counts.flatMap(m => curves[m.key].filter(isFinite))) * 1.05;
+  const spec = {
     // Same top and bottom margins as the precision-recall chart, so the plot areas line up.
     // The legend is HTML below the chart, so the chart size never depends on how many lines it has.
-    font: FONT, margin: { l: 56, r: hasCounts && hasRates ? 56 : 16, t: 8, b: 44 }, hovermode: 'x unified', dragmode: false,
-    showlegend: false,
-    xaxis: axis(domain.lo === 0 && domain.hi === 1 ? 'Probability score' : 'Score', {
-      range: [domain.lo, domain.hi], unifiedhovertitle: { text: `Threshold : %{x:.${domain.dec}f}` } }),
-    yaxis: hasRates || !hasCounts
-      ? axis('Rate', { range: [rateMin - (rateMin < 0 ? 0.03 : 0), 1.03] })
-      : axis('Count', { rangemode: 'tozero' }),
-    shapes: thresholdLine(), annotations: metricsAnnotations(),
-    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
+    margin: { l: 56, r: hasCounts && hasRates ? 56 : 16, t: 8, b: 44 },
+    xRange: [domain.lo, domain.hi],
+    xTitle: domain.lo === 0 && domain.hi === 1 ? 'Probability score' : 'Score',
+    series, threshold: { x: X[state.idx], label: fmtT(X[state.idx]) },
   };
-  if (hasCounts && hasRates) layout.yaxis2 = axis('Count', { overlaying: 'y', side: 'right', rangemode: 'tozero', showgrid: false,
-    tickmode: 'auto', nticks: 6 });   // own round ticks instead of syncing to the rate grid
-  Plotly.react('plot-metrics', traces, layout, CONFIG);
-  renderMetricsLegend(chosen);
-  updatePlotDots();
+  if (hasRates || !hasCounts) { spec.yRange = [rateMin - (rateMin < 0 ? 0.03 : 0), 1.03]; spec.yTitle = 'Rate'; }
+  else { spec.yRange = [0, countMax]; spec.yTitle = 'Count'; }
+  if (hasRates && hasCounts) { spec.y2Range = [0, countMax]; spec.y2Title = 'Count'; }
+  if (!chosen.length) spec.note = 'No metrics selected. Open Plotted metrics to choose some.';
+  drawChart(document.getElementById('plot-metrics'), spec);
 }
-
-// Threshold label, plus a note when nothing is selected
-function metricsAnnotations() {
-  return plotPrefs.selected.length ? thresholdLabel() : thresholdLabel().concat([{
-    x: 0.5, y: 0.5, xref: 'paper', yref: 'paper', showarrow: false,
-    text: 'No metrics selected. Open Plotted metrics to choose some.', font: { color: '#6b7280' },
-  }]);
+function drawMetrics() {
+  redrawMetricsChart();
+  renderMetricsLegend(METRICS.filter(m => plotPrefs.selected.includes(m.key)));
+  updatePlotDots();
 }
 
 function renderMetricsLegend(chosen) {
@@ -826,30 +918,19 @@ function redrawMetrics() {
 
 function drawCurve(id, x, y, xTitle, yTitle, extra) {
   const i = state.idx;
-  // Tooltip rows use the axis labels without the text in parentheses
-  const plain = t => t.replace(/\s*\(.*?\)/g, '');
-  const values = `${plain(xTitle)} : %{x:.2f}<br>${plain(yTitle)} : %{y:.2f}`;
-  const traces = [
-    { type: 'scatter', mode: 'lines', x, y, line: { color: '#e24072', width: 2.5 }, hovertemplate: values + '<extra></extra>' },
-    { type: 'scatter', mode: 'markers', x: [x[i]], y: [y[i]], marker: { color: '#2e2e84', size: 11, line: { color: '#fff', width: 2 } },
-      hovertemplate: `Threshold : ${fmtT(X[i])}<br>${values}<extra></extra>` },
-  ];
-  if (extra.diagonal) traces.unshift({ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1], line: { color: '#b0b0b0', dash: 'dot', width: 1 }, hoverinfo: 'skip' });
-  Plotly.react(id, traces, {
-    font: FONT, margin: { l: 52, r: 16, t: 8, b: 44 }, showlegend: false,
-    xaxis: axis(xTitle, { range: [0, 1.03] }),
-    yaxis: axis(yTitle, { range: [0, 1.03] }),
-    annotations: extra.annotation ? [extra.annotation] : [],
-    plot_bgcolor: '#fff', paper_bgcolor: '#fff',
-  }, CONFIG);
+  const series = [{ x, y, color: '#e24072', width: 2.5 }];
+  if (extra.diagonal) series.unshift({ x: [0, 1], y: [0, 1], color: '#b0b0b0', width: 1, dash: '2 3' });
+  const el = document.getElementById(id);
+  el._curve = { x, y, xTitle, yTitle };
+  drawChart(el, {
+    margin: { l: 52, r: 16, t: 8, b: 44 }, xRange: [0, 1.03], yRange: [0, 1.03],
+    xTitle, yTitle, series, markers: [{ x: x[i], y: y[i] }], badge: extra.badge,
+  });
 }
 
 function drawCurves() {
   drawCurve('plot-roc', curves.fpr, curves.recall, 'False Positive Rate (1 - Specificity)', 'True Positive Rate (Sensitivity)', {
-    diagonal: true,
-    annotation: { x: 0.98, y: 0.04, xref: 'x', yref: 'y', xanchor: 'right', yanchor: 'bottom', showarrow: false,
-      text: '<b>AUC ' + f2(curves.auc) + '</b>', font: { size: 14, color: '#2e2e84' },
-      bgcolor: '#fff', bordercolor: '#e3e6ea', borderpad: 4 },
+    diagonal: true, badge: { x: 0.98, y: 0.04, text: 'AUC ' + f2(curves.auc) },
   });
   drawCurve('plot-pr', curves.recall, curves.precision, 'Recall (Sensitivity)', 'Precision', {});
 }
@@ -877,7 +958,7 @@ function setThreshold(idx) {
   if (!hasResults()) return;
   updateResults();
   drawDistribution();
-  Plotly.relayout('plot-metrics', { shapes: thresholdLine(), annotations: metricsAnnotations() });
+  redrawMetricsChart();
   drawCurves();
 }
 
@@ -1194,10 +1275,9 @@ const GRAB_PX = 10;   // how close the pointer must be to the line to grab it
 
 // Plot-area geometry of a chart in client pixels
 function plotArea(gd) {
-  const fl = gd._fullLayout;
-  if (!fl || !fl._size) return null;
-  const rect = gd.getBoundingClientRect(), sz = fl._size, range = fl.xaxis.range;
-  return { left: rect.left + sz.l, top: rect.top + sz.t, w: sz.w, h: sz.h, r0: range[0], r1: range[1] };
+  if (!gd._area) return null;
+  const rect = gd.getBoundingClientRect(), a = gd._area;
+  return { left: rect.left + a.left, top: rect.top + a.top, w: a.w, h: a.h, r0: a.r0, r1: a.r1 };
 }
 const lineX = a => a.left + (X[state.idx] - a.r0) / (a.r1 - a.r0) * a.w;
 const valueAt = (a, clientX) => a.r0 + (clientX - a.left) / a.w * (a.r1 - a.r0);
@@ -1215,25 +1295,25 @@ let drag = null, frame = 0;
   const gd = document.getElementById(id);
   gd.classList.add('draggable');
 
-  // Capture phase, so Plotly does not start its own drag.
   // On the line: grab it. Elsewhere in the plot area: snap the line to the click, then keep dragging.
   gd.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('.modebar')) return;
+    if (e.button !== 0) return;
     const a = plotArea(gd);
     if (!inPlot(a, e)) return;
     e.preventDefault();
     e.stopPropagation();
     if (!nearLine(a, e)) setThreshold(toIndex(valueAt(a, e.clientX)));
     drag = { gd, pointerId: e.pointerId };
+    hideTips();
     document.body.classList.add('dragging-threshold');
   }, true);
 
   gd.addEventListener('pointermove', e => {
     if (drag) return;
-    const a = plotArea(gd), onModebar = !!e.target.closest('.modebar');
-    const near = !onModebar && nearLine(a, e);
+    const a = plotArea(gd);
+    const near = nearLine(a, e);
     gd.classList.toggle('near-threshold', near);
-    gd.classList.toggle('in-plot', !near && !onModebar && inPlot(a, e));
+    gd.classList.toggle('in-plot', !near && inPlot(a, e));
   });
   gd.addEventListener('pointerleave', () => gd.classList.remove('near-threshold', 'in-plot'));
 });
@@ -1255,6 +1335,64 @@ const endDrag = e => {
 };
 window.addEventListener('pointerup', endDrag);
 window.addEventListener('pointercancel', endDrag);
+
+/* ---------- Hover tooltips ---------- */
+function hideTips() { document.querySelectorAll('.plot .tip').forEach(t => { t.hidden = true; }); }
+function bindHover(id, content) {
+  const el = document.getElementById(id), tip = () => el.querySelector('.tip');
+  el.addEventListener('pointermove', e => {
+    if (drag || !el._geo || !tip()) return;
+    const rect = el.getBoundingClientRect(), lx = e.clientX - rect.left, ly = e.clientY - rect.top;
+    const html = content(el, lx, ly), t = tip();
+    if (!html) { t.hidden = true; return; }
+    t.innerHTML = html; t.hidden = false;
+    let left = lx + 14, top = ly + 14;
+    if (left + t.offsetWidth > rect.width) left = lx - t.offsetWidth - 14;
+    if (top + t.offsetHeight > rect.height) top = ly - t.offsetHeight - 14;
+    t.style.left = Math.max(0, left) + 'px'; t.style.top = Math.max(0, top) + 'px';
+  });
+  el.addEventListener('pointerleave', () => { if (tip()) tip().hidden = true; });
+}
+const inPlotLocal = (g, lx, ly) => lx >= g.m.l && lx <= g.m.l + g.pw && ly >= g.m.t && ly <= g.m.t + g.ph;
+
+// Metrics chart: every plotted value at the threshold under the pointer, when the pointer is near a line
+bindHover('plot-metrics', (el, lx, ly) => {
+  const g = el._geo;
+  if (!hasResults() || !inPlotLocal(g, lx, ly)) return '';
+  const rows = METRICS.filter(m => plotPrefs.selected.includes(m.key));
+  if (!rows.length) return '';
+  const i = toIndex(g.x0 + (lx - g.m.l) / g.pw * (g.x1 - g.x0));
+  // Show the tooltip only when the pointer is within 12 px of a plotted line at this threshold
+  const hasRates = rows.some(m => !m.count);
+  const near = rows.some(m => {
+    const v = curves[m.key][i];
+    return isFinite(v) && Math.abs((m.count && hasRates ? g.sy2 : g.sy)(v) - ly) <= 12;
+  });
+  if (!near) return '';
+  return `<b>Threshold : ${fmtT(X[i])}</b>` + rows.map(m => {
+    const v = curves[m.key][i];
+    return `<div><span class="sw" style="background:${plotPrefs.colors[m.key]}"></span>${m.name}: ${isFinite(v) ? (m.count ? v.toFixed(0) : v.toFixed(2)) : 'n/a'}</div>`;
+  }).join('');
+});
+
+// Curve charts: the point on the line nearest the pointer
+['plot-roc', 'plot-pr'].forEach(id => bindHover(id, (el, lx, ly) => {
+  const c = el._curve, g = el._geo;
+  if (!c || !hasResults()) return '';
+  let best = -1, bd = 900;   // within 30 px
+  for (let i = 0; i < c.x.length; i++) {
+    if (!isFinite(c.y[i])) continue;
+    const dx = g.sx(c.x[i]) - lx, dy = g.sy(c.y[i]) - ly, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return '';
+  const plain = t => t.replace(/\s*\(.*?\)/g, '');
+  return `<b>Threshold : ${fmtT(X[best])}</b><div>${plain(c.xTitle)} : ${c.x[best].toFixed(2)}</div><div>${plain(c.yTitle)} : ${c.y[best].toFixed(2)}</div>`;
+}));
+
+// Redraw charts when their width changes. Also draws charts that were hidden when first rendered.
+const resizer = new ResizeObserver(entries => entries.forEach(en => { if (en.target._spec) drawChart(en.target, en.target._spec); }));
+document.querySelectorAll('.plot').forEach(el => resizer.observe(el));
 
 })();
 </script>
