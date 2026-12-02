@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Capstone: Guided lab | Binary Classification Metrics</title>
+<title>Part 1: Classification Errors | Binary Classification Metrics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,400;0,600;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -160,109 +160,120 @@ table.sweep tr.hl td{background:var(--surface);font-weight:600}
 </style>
 </head>
 <body>
-<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="part-5-threshold.html">Part 5: Choosing a threshold</a></li><li><a href="part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li class="current"><a href="capstone-lab.html" aria-current="page">Capstone: Guided lab</a></li></ol></div></nav>
+<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li class="current"><a href="tutorial-part-1-errors.html" aria-current="page">Part 1: Classification Errors</a></li><li><a href="tutorial-part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="tutorial-part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="tutorial-part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="tutorial-part-5-threshold.html">Part 5: Choosing a threshold</a></li><li><a href="tutorial-part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li><a href="tutorial-capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
 <main>
-<p class="kicker">Capstone lab</p>
-<h1>Guided lab</h1>
-<p class="lede">In this lab, you’ll put what you learned in all six parts into practice using the companion app. For each exercise, first predict what will happen, then try it and compare the result with your prediction. The final project asks you to apply these ideas to a dataset of your own.</p>
+<p class="kicker">Part 1 of 6, plus a capstone lab</p>
+<h1>Classification Errors</h1>
+<p class="lede">How do we know whether a classification model is doing a good job? We start by looking at the predictions it gets right and the ones it gets wrong. There are four possible outcomes, and we can organize them in a simple table called a confusion matrix. We’ll also see why some mistakes matter more than others.</p>
 
-<h2>Before you start</h2>
-<ol class="tight">
-<li>Open the <a href="../app.html">companion app</a>.</li>
-<li>Download the two fishing datasets:
-<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p></li>
-<li>Keep a notebook or a blank document nearby. Write down your predictions before you check the results. If something happens that you didn’t expect, try to explain why.</li>
-</ol>
-<p>The app has two modes. <strong>Simulation</strong> creates score distributions that you can change using sliders. <strong>Upload data</strong> lets you load a CSV file (a spreadsheet-style text file) with a column of scores and a column of actual class labels. In either mode, moving the threshold line updates the confusion matrix, the metrics chart, the ROC curve and the precision-recall curve together.</p>
+<h2>The fisherman’s problem</h2>
+<p>Imagine you make a living catching tuna. Sometimes you catch other sea animals by accident, including sea turtles, which can be harmed in the process. Every time you cast your net, your goal is to catch as many tuna as possible while catching as few turtles as possible.</p>
+<p>Your boat has a sonar that gives each animal a reading based on how much it looks like a tuna. Imagine a net that catches the animals with the highest readings first. A small net catches only the animals with the highest readings. A larger net includes animals with lower readings as well. That means you can catch more tuna, but you may also catch more turtles.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>In the fishing story</th><th>In machine learning</th><th>Covered in</th></tr></thead>
+<tbody>
+<tr><td>A tuna, a sea turtle</td><td>A positive observation, a negative observation</td><td>Part 1</td></tr>
+<tr><td>The animals in the net</td><td>Positive predictions</td><td>Part 1</td></tr>
+<tr><td>A fishing location and its mix of animals</td><td>The population and its share of positives (prevalence)</td><td>Part 2</td></tr>
+<tr><td>The sonar reading for each animal</td><td>The score a model gives each observation</td><td>Part 3</td></tr>
+<tr><td>The size of the net</td><td>The decision threshold</td><td>Part 3</td></tr>
+<tr><td>Price of a tuna, harm to a turtle</td><td>The cost of each kind of error</td><td>Part 5</td></tr>
+<tr><td>A better sonar</td><td>A better model</td><td>Part 6</td></tr>
+</tbody></table></div>
 
-<h2>Lab 1: The four outcomes</h2>
-<p><em>From Part 1.</em> Load the North Bank dataset. Set the <strong>Positive class</strong> to “tuna,” so that catching a tuna counts as a true positive.</p>
-<ol class="tight">
-<li>Move the threshold to 0.50. Write down the four counts in the confusion matrix: TN, FP, FN and TP.</li>
-<li><strong>Predict:</strong> what happens if you raise the threshold to 0.70? Which of the four counts will change, and by how much?</li>
-<li>Move the threshold to 0.70 and check.</li>
-</ol>
-<details><summary>Answer</summary>
-<p>At 0.50, the matrix shows TN = 8, FP = 2, FN = 3 and TP = 7. At 0.70, the net is smaller. Two tuna (with readings of 0.65 and 0.55) and one turtle (with a reading of 0.60) are no longer caught. The turtle at 0.75 is still caught. The new counts are TN = 9, FP = 1, FN = 5 and TP = 5.</p>
-</details>
-
-<h2>Lab 2: Prevalence</h2>
-<p><em>From Part 2.</em></p>
-<ol class="tight">
-<li>With North Bank loaded and the threshold at 0.50, record sensitivity, specificity, precision and negative predictive value (NPV).</li>
-<li><strong>Predict:</strong> South Shoals has more turtles but the same distribution of readings within each class. Which of the four metrics will stay the same at a threshold of 0.50?</li>
-<li>Load South Shoals, set the positive class to “tuna,” and move the threshold to 0.50. Compare the metrics with your prediction.</li>
-<li>Switch to <strong>Simulation</strong> mode. Set the positive class <strong>Sample size</strong> to 10 and leave the negative class at 100. Note the precision. Then raise the positive class sample size to 1000 and watch what happens.</li>
-</ol>
-<details><summary>Answer</summary>
-<p>Sensitivity stays at 70% and specificity stays at 80%, because each measures the fraction of one actual class that was classified correctly. Precision falls from 77.8% to 25.9% because the net catches more turtles. NPV rises from 72.7% to 96.4% because more of the animals left in the water are turtles. In Simulation mode, changing only the sample sizes has the same effect: precision rises when positives become more common and falls when they become rarer. Sensitivity and specificity remain unchanged.</p>
-</details>
-
-<h2>Lab 3: Thresholds</h2>
-<p><em>From Part 3.</em></p>
-<ol class="tight">
-<li>In <strong>Simulation</strong> mode, use the default settings. Drag the threshold from the far left to the far right. Describe how sensitivity and specificity change.</li>
-<li>Load North Bank. Under <strong>Plotted metrics</strong>, choose <strong>Clear all</strong>, then add only precision. Find places where precision falls as you raise the threshold. Why does this happen?</li>
-</ol>
-<details><summary>Answer</summary>
-<p>As we raise the threshold, sensitivity falls from 100% to 0% and specificity rises from 0% to 100%. In the North Bank dataset, raising the threshold past a tuna’s score can lower precision if turtles remain in the net. For example, just above 0.72, a tuna is removed from the catch, while the turtle at 0.75 remains. The fraction of the catch that is tuna goes down.</p>
-</details>
-
-<h2>Lab 4: Curves</h2>
-<p><em>From Part 4.</em></p>
-<ol class="tight">
-<li>Load North Bank and record the area under the ROC curve (AUC).</li>
-<li><strong>Predict:</strong> will South Shoals have a higher, lower or identical AUC?</li>
-<li>Load South Shoals to check. Also compare its precision-recall curve with the one for North Bank.</li>
-<li>In <strong>Simulation</strong> mode, experiment with the mode (peak) and spread of the two score distributions. Find settings that give an AUC close to 0.5 and settings that give an AUC above 0.95.</li>
-</ol>
-<details><summary>Answer</summary>
-<p>Both locations have an AUC of 0.84. The ROC curve uses the fraction of each actual class that is caught, and those fractions are the same at both locations. The precision-recall curve is lower at South Shoals because tuna are less common. In Simulation mode, similar score distributions give an AUC near 0.5. Moving the peaks far apart, making the spreads small, or doing both can raise the AUC above 0.95.</p>
-</details>
-
-<h2>Lab 5: Costs</h2>
-<p><em>From Part 5.</em> The app tells you how many mistakes were made at each threshold. You’ll use those counts to calculate the total cost. Assume it costs $500 to catch a turtle and $400 to miss a tuna.</p>
-<ol class="tight">
-<li>Load North Bank. At thresholds of 0.50, 0.65 and 0.80, record the false positive (FP) and false negative (FN) counts. Calculate the total cost for each threshold by hand.</li>
-<li>Repeat for South Shoals.</li>
-<li>Check your answers with the cost explorer in <a href="part-5-threshold.html">Part 5</a>.</li>
-</ol>
-<details><summary>Answer</summary>
-<p>North Bank costs: $2,200 at 0.50, $2,100 at 0.65 and $2,400 at 0.80. Of these choices, 0.65 is best. South Shoals costs: $11,200 at 0.50, $6,600 at 0.65 and $2,400 at 0.80. Here, 0.80 is best. The sonar and error costs are the same, but there are more turtles at South Shoals, making a smaller net the better choice.</p>
-</details>
-
-<h2>Lab 6: A better sonar</h2>
-<p><em>From Part 6.</em> Use <strong>Simulation</strong> mode.</p>
-<ol class="tight">
-<li>Set both spreads to 0.5. Raise the positive class mode (the peak of its distribution) from 0.30 to 0.90 in steps. Record the AUC after each change.</li>
-<li>Return the positive class mode to 0.75. Reduce both spreads from 0.5 to 0.2 and record the AUC again.</li>
-<li><strong>Explain:</strong> what would each of these changes mean for the sonar in our fishing example?</li>
-</ol>
-<details><summary>Answer</summary>
-<p>The AUC rises as the peaks move farther apart and as the spreads become smaller. Moving the peaks apart represents a sonar that gives tuna and turtles more distinct readings. Reducing the spread represents a sonar that gives more consistent readings within each class. Both changes can reduce overlap between the two distributions, making it easier to tell tuna from turtles. This moves the ROC curve closer to the top-left corner.</p>
-</details>
-
-<h2>Final project: your own data</h2>
-<p>Choose a binary classification problem for which you have model scores and actual class labels. Examples include a spam filter, a model that predicts whether customers will leave, a fraud detection model, or a model from a class or a Kaggle competition. Prepare a CSV with two columns: one containing the scores and one containing the true class labels. Scores can be probabilities, log-odds or any other numeric score that increases as the model becomes more confident in the positive class.</p>
-<p>Load your file into the app and choose which class is positive. Write a one-page report that answers the following questions:</p>
-<ol class="tight">
-<li><strong>The population.</strong> How many actual positives and negatives are there? What fraction are positive (the prevalence)? What accuracy would you get if you always predicted the more common class?</li>
-<li><strong>The model.</strong> What is the AUC? Look at the two score distributions. Where is it hardest for the model to tell positives and negatives apart?</li>
-<li><strong>The curves.</strong> How far above the baseline is the precision-recall curve? If you were explaining whether this model is worth using, which chart would you show: the ROC curve or the precision-recall curve? Why?</li>
-<li><strong>The costs.</strong> Estimate how much each type of mistake costs. Which threshold gives the lowest total cost? Try different error costs. How much do they have to change before a different threshold becomes the best choice?</li>
-<li><strong>The decision.</strong> Report the confusion matrix, precision and recall for the threshold you chose. Suppose you use the same model and threshold on a population with half the prevalence, but the same score distribution within each class. Which results would change?</li>
-</ol>
-<details><summary>Checklist for a strong report</summary>
+<h2>Positive and negative</h2>
+<p>Telling tuna from sea turtles is an example of <strong>binary classification</strong>: using information about something to predict which of two groups, or classes, it belongs to. Each animal is an <em>observation</em>, or one thing we want to classify.</p>
 <ul class="tight">
-<li>Compares the model’s accuracy with the accuracy of always predicting the more common class.</li>
-<li>Reports the prevalence alongside each precision and NPV value.</li>
-<li>Explains how both error costs were estimated and checks whether the chosen threshold changes across a range of costs.</li>
-<li>Explains why the chosen threshold makes sense, considering both types of mistakes.</li>
-<li>States whether the scores were evaluated using training data or a separate test set.</li>
+<li><strong>Positive:</strong> the class we want to identify. In our example, this is tuna.</li>
+<li><strong>Negative:</strong> the other class. In our example, this is sea turtles.</li>
 </ul>
-</details>
+<p>“Positive” does not mean good, and “negative” does not mean bad. Positive is simply the class we are interested in identifying, even if it is something undesirable, like fraud or disease. Here are some examples of binary classification:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Application</th><th>Observation</th><th>Negative class</th><th>Positive class</th></tr></thead>
+<tbody>
+<tr><td>Medical diagnosis</td><td>Patient</td><td>Healthy</td><td>Diseased</td></tr>
+<tr><td>Email filtering</td><td>Email</td><td>Not spam</td><td>Spam</td></tr>
+<tr><td>Payments</td><td>Transaction</td><td>Legitimate</td><td>Fraud</td></tr>
+<tr><td>Marketing</td><td>Website visitor</td><td>Won’t buy</td><td>Buys</td></tr>
+<tr><td>Search</td><td>Search result</td><td>Not relevant</td><td>Relevant</td></tr>
+<tr><td>Retention</td><td>Customer</td><td>Stays</td><td>Churns</td></tr>
+</tbody></table></div>
 
-<div class="pager"><a href="part-6-better-classifier.html">Previous: Building a better classifier</a><span></span></div>
+<h2>Four outcomes</h2>
+<p>Once we know what the net caught and what it left behind, we can put every animal into one of four groups:</p>
+<ul class="tight">
+<li><span class="sw tp"></span> <strong>True positive (TP):</strong> a tuna in the net. We predicted tuna, and the animal really was a tuna.</li>
+<li><span class="sw fp"></span> <strong>False positive (FP):</strong> a sea turtle in the net. We predicted tuna, but the animal was actually a turtle.</li>
+<li><span class="sw tn"></span> <strong>True negative (TN):</strong> a sea turtle left in the water. We predicted turtle, and the animal really was a turtle.</li>
+<li><span class="sw fn"></span> <strong>False negative (FN):</strong> a tuna left in the water. We predicted turtle, but the animal was actually a tuna.</li>
+</ul>
+<p>Here is a simple way to remember the names. The second word tells you what the model predicted: positive (caught) or negative (left out). The first word tells you whether that prediction was correct: true (right) or false (wrong).</p>
+
+<h3>One cast at North Bank</h3>
+<p>Throughout the series, we’ll use a small fishing area called North Bank, where there are 10 tuna and 10 sea turtles. Here is what happens during one cast of the net.</p>
+<figure>
+  <div class="svgbox" id="catch"></div>
+  <div class="legend">
+    <span><span class="sw tn"></span>True negatives: turtles left in the water (8)</span>
+    <span><span class="sw fp"></span>False positives: turtles in the net (2)</span>
+    <span><span class="sw tp"></span>True positives: tuna in the net (7)</span>
+    <span><span class="sw fn"></span>False negatives: tuna left in the water (3)</span>
+  </div>
+  <figcaption>The rectangle represents North Bank. Turtles (actual negatives) are in the top half, and tuna (actual positives) are in the bottom half. The circle represents the net. Animals inside the circle were predicted to be tuna; animals outside were predicted to be turtles.</figcaption>
+</figure>
+<p>The net caught 7 of the 10 tuna and 2 of the 10 sea turtles. It left 8 turtles and 3 tuna in the water.</p>
+
+<h2>The confusion matrix</h2>
+<p>Instead of drawing the animals, we can count how many fall into each of the four groups. We organize the counts in a table with two rows and two columns, called a <strong>confusion matrix</strong>.</p>
+<ul class="tight">
+<li>Each row tells us what the animals actually are: turtles (negatives) on top and tuna (positives) below.</li>
+<li>Each column tells us what we predicted: animals left out of the net (negative predictions) on the left and animals caught (positive predictions) on the right.</li>
+</ul>
+<figure>
+  <div data-cm="8,2,3,7"></div>
+  <figcaption>The confusion matrix for our North Bank catch. Adding the numbers across a row gives the total for that actual class. Adding the numbers down a column gives the total for that predicted class.</figcaption>
+</figure>
+<p>Notice how the table matches the fishing picture: all the animals inside the net are in the right column. The top-right and bottom-left cells contain the mistakes.</p>
+
+<h2>Two kinds of error</h2>
+<p>A <strong>false positive</strong> means we acted when we should not have: we caught a turtle. A <strong>false negative</strong> means we failed to act when we should have: we missed a tuna. Similar mistakes are called <strong>Type I</strong> and <strong>Type II</strong> errors in statistical hypothesis testing, respectively.</p>
+
+<h3>Which error is worse?</h3>
+<p>That depends on the consequences of each mistake. The two types of error may have very different costs.</p>
+<ul class="tight">
+<li><strong>Fishing.</strong> Catching a turtle can harm a protected animal, lead to a fine, or put a sustainability certification at risk. Missing a tuna means lost income. How a fisherman weighs these costs depends on their finances, the fishing rules, and how much they value protecting wildlife.</li>
+<li><strong>Cancer screening.</strong> A false positive can lead someone without cancer to undergo unnecessary tests, such as imaging or a biopsy, which may cause expense and anxiety. A false negative means cancer may go undetected and treatment may be delayed. In this case, a missed cancer is often the more serious mistake.</li>
+<li><strong>Search.</strong> A false positive shows someone an irrelevant search result. A false negative leaves out a result they would have found useful. Irrelevant results are immediately visible, while missing results may go unnoticed. A search team may therefore put more emphasis on reducing false positives.</li>
+</ul>
+<p>So far, we have described the consequences of each mistake without assigning a number to them. In Part 5, we’ll estimate the cost of each error and use those costs to choose the best net size.</p>
+
+<section class="try">
+<h2>Try it in the app</h2>
+<p>Download the North Bank data and load it into the <a href="../app.html">companion app</a>.</p>
+<p><button class="dl" data-download="north">Download North Bank data (CSV)</button></p>
+<ol>
+<li>Choose <strong>Upload data</strong> and load the file. If the app picks “turtle” as the positive class, switch the <strong>Positive class</strong> toggle to “tuna.”</li>
+<li>Drag the threshold line to 0.50. The matrix should show TN = 8, FP = 2, FN = 3 and TP = 7, as in our example. Any threshold greater than 0.48 and up to 0.55 gives the same result because it includes the same animals.</li>
+<li>Hover over each cell of the matrix and match it to an animal group in the fishing figure.</li>
+</ol>
+</section>
+
+<section class="appendix">
+<h2>Appendix: notation</h2>
+<p>We’ll use these symbols for the different totals throughout the series:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Symbol</th><th>Meaning</th><th>Definition</th><th class="num">North Bank</th></tr></thead>
+<tbody>
+<tr><td>P</td><td>Positives (all tuna)</td><td>TP + FN</td><td class="num">10</td></tr>
+<tr><td>N</td><td>Negatives (all turtles)</td><td>TN + FP</td><td class="num">10</td></tr>
+<tr><td>PP</td><td>Positive predictions (in the net)</td><td>TP + FP</td><td class="num">9</td></tr>
+<tr><td>NP</td><td>Negative predictions (left out)</td><td>TN + FN</td><td class="num">11</td></tr>
+<tr><td>Total</td><td>All animals</td><td>P + N = PP + NP</td><td class="num">20</td></tr>
+</tbody></table></div>
+<p>P and N tell us what animals are in the fishing area. They stay the same as long as the location stays the same. PP and NP tell us which animals we predict are tuna or turtles, so they change when we change the net size.</p>
+</section>
+
+<div class="pager"><span></span><a href="tutorial-part-2-metrics.html">Next: Metrics and the confusion matrix</a></div>
 <footer>Stratus Data learning series. Companion app: <a href="../app.html">Classification Metrics</a>.</footer>
 </main>
 <script>/* Canonical data: the same sonar readings are used in every part of the series. */
@@ -453,6 +464,28 @@ function chartSVG(o) {
 const money = v => '$' + Math.round(v).toLocaleString('en-US');
 
 document.body.insertAdjacentHTML('afterbegin', iconDefs());
+(function () {
+  const S = 34;
+  const turtlesOut = [[60,60],[150,72],[245,52],[395,52],[490,72],[580,60],[72,165],[568,165]];
+  const turtlesIn  = [[285,150],[355,150]];
+  const tunaIn     = [[255,240],[320,236],[385,240],[270,278],[320,282],[370,278],[320,316]];
+  const tunaOut    = [[80,300],[555,285],[165,362]];
+  let g = '';
+  g += `<rect x="20" y="20" width="600" height="190" rx="8" fill="none" stroke="var(--tn-ink)" stroke-opacity=".55" stroke-width="2"/>`;
+  g += `<rect x="20" y="210" width="600" height="190" rx="8" fill="none" stroke="var(--fn-ink)" stroke-opacity=".55" stroke-width="2"/>`;
+  g += `<path d="M200 210 A120 120 0 0 1 440 210 Z" fill="var(--fp)" fill-opacity=".18"/>`;
+  g += `<path d="M200 210 A120 120 0 0 0 440 210 Z" fill="var(--tp)" fill-opacity=".22"/>`;
+  g += `<circle cx="320" cy="210" r="120" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  turtlesOut.forEach(([x, y]) => g += useIcon('turtle', 'tn', x, y, S));
+  turtlesIn.forEach(([x, y]) => g += useIcon('turtle', 'fp', x, y, S));
+  tunaIn.forEach(([x, y]) => g += useIcon('tuna', 'tp', x, y, S));
+  tunaOut.forEach(([x, y]) => g += useIcon('tuna', 'fn', x, y, S));
+  g += `<text x="34" y="200" font-size="13" fill="var(--muted)" style="fill:var(--muted)">Sea turtles (negatives)</text>`;
+  g += `<text x="34" y="392" font-size="13" style="fill:var(--muted)">Tuna (positives)</text>`;
+  g += `<text x="320" y="118" font-size="13" text-anchor="middle" style="fill:var(--muted)">The net</text>`;
+  document.getElementById('catch').innerHTML =
+    `<svg viewBox="0 0 640 420" role="img" aria-label="Fishing ground with 10 turtles above and 10 tuna below. The net in the middle holds 2 turtles and 7 tuna.">${g}</svg>`;
+})();
 </script>
 </body>
 </html>

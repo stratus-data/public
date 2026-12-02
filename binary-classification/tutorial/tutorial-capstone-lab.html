@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Part 2: Metrics and the confusion matrix | Binary Classification Metrics</title>
+<title>Capstone: Guided lab | Binary Classification Metrics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,400;0,600;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -160,168 +160,109 @@ table.sweep tr.hl td{background:var(--surface);font-weight:600}
 </style>
 </head>
 <body>
-<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="part-1-errors.html">Part 1: Classification Errors</a></li><li class="current"><a href="part-2-metrics.html" aria-current="page">Part 2: Metrics and the confusion matrix</a></li><li><a href="part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="part-5-threshold.html">Part 5: Choosing a threshold</a></li><li><a href="part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li><a href="capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
+<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="tutorial-part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="tutorial-part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="tutorial-part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="tutorial-part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="tutorial-part-5-threshold.html">Part 5: Choosing a threshold</a></li><li><a href="tutorial-part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li class="current"><a href="tutorial-capstone-lab.html" aria-current="page">Capstone: Guided lab</a></li></ol></div></nav>
 <main>
-<p class="kicker">Part 2 of 6, plus a capstone lab</p>
-<h1>Metrics and the confusion matrix</h1>
-<p class="lede">A confusion matrix tells us how many predictions fall into each of the four groups. But what if we want to compare results from two groups of different sizes? In this part, we use those counts to calculate performance metrics, such as the percentage of predictions that were correct, and explore what happens when we fish in a new location.</p>
+<p class="kicker">Capstone lab</p>
+<h1>Guided lab</h1>
+<p class="lede">In this lab, you’ll put what you learned in all six parts into practice using the companion app. For each exercise, first predict what will happen, then try it and compare the result with your prediction. The final project asks you to apply these ideas to a dataset of your own.</p>
 
-<h2>Two fishing locations</h2>
-<p>In Part 1, we fished at North Bank, which has 10 tuna and 10 sea turtles. Now imagine a second location called South Shoals. It also has 10 tuna, but it has 100 turtles. To make a fair comparison, we keep the sonar readings and the net size the same: each turtle reading from North Bank appears ten times at South Shoals.</p>
-<figure>
-  <div class="cm-pair">
-    <div><h4>North Bank: 10 tuna, 10 turtles</h4><div data-cm="8,2,3,7"></div></div>
-    <div><h4>South Shoals: 10 tuna, 100 turtles</h4><div data-cm="80,20,3,7"></div></div>
-  </div>
-  <figcaption>The same net at two fishing locations. We catch and miss the same number of tuna at both. At South Shoals, there are ten times as many turtles at each reading, so we catch ten times as many and leave ten times as many behind.</figcaption>
-</figure>
-<p>We haven’t changed the sonar or the net. Only the mix of animals in the water has changed. As we go through each metric, notice which numbers change and which stay the same.</p>
-
-<h2>Accuracy</h2>
-<div class="formula">Accuracy =
-  <span class="frac"><span>TP + TN</span><span>P + N</span></span> =
-  <span class="frac"><span><span class="chip tp"></span> + <span class="chip tn"></span></span><span><span class="chip tn"></span> + <span class="chip fp"></span> + <span class="chip fn"></span> + <span class="chip tp"></span></span></span>
-</div>
-<p>Accuracy answers a simple question: <strong>what fraction of all the predictions were correct?</strong> Add the tuna we caught (TP) and the turtles we left out (TN), then divide by the total number of animals (P + N).</p>
-<ul class="tight">
-<li>North Bank: (7 + 8) / 20 = <strong>75%</strong>.</li>
-<li>South Shoals: (7 + 80) / 110 = <strong>79.1%</strong>.</li>
-</ul>
-<p>Surprisingly, accuracy is higher at South Shoals. We still catch 7 out of 10 tuna and leave 8 out of every 10 turtles in the water, but we catch 20 turtles instead of 2. Why does accuracy rise? Turtles make up most of the animals at South Shoals, and the net correctly leaves most of them out.</p>
-<p>Now imagine never casting the net at all. At South Shoals, we would correctly leave all 100 turtles in the water but miss all 10 tuna. Our accuracy would be 100 / 110 = <strong>90.9%</strong>. According to accuracy alone, doing nothing is better than fishing!</p>
-<p>This is known as the <strong>accuracy paradox</strong>. It highlights two problems with using accuracy on its own:</p>
-<ul class="tight">
-<li>It gives both kinds of mistake the same weight. Catching a turtle and missing a tuna each count as one error, even if one has much more serious consequences.</li>
-<li>If one class is much larger than the other, it has a much bigger effect on accuracy. A model can have high accuracy without identifying any members of the smaller class.</li>
-</ul>
-<p>One useful comparison is the <strong>majority-class baseline</strong>: the accuracy you would get by always predicting whichever class is more common. At South Shoals, always predicting “turtle” gives 90.9% accuracy, compared with 79.1% for our net.</p>
-
-<h2>Two directions to read the matrix</h2>
-<p>The same confusion matrix can answer two very different questions, depending on whether we read it across a row or down a column.</p>
-<ul class="tight">
-<li><strong>Along a row:</strong> start with what the animals actually are. Of all the tuna in the area, what fraction did we catch?</li>
-<li><strong>Down a column:</strong> start with what the model predicted. Of all the animals we caught, what fraction actually are tuna?</li>
-</ul>
-<p>The difference is important. Row metrics tell us how well the model handles each actual class. Column metrics tell us how often each kind of prediction turns out to be right. The key is to pay attention to which group we start with.</p>
-
-<h2>Row metrics</h2>
-<h3>Sensitivity, recall, true positive rate</h3>
-<div class="formula">Sensitivity =
-  <span class="frac"><span>TP</span><span>P</span></span> =
-  <span class="frac"><span><span class="chip tp"></span></span><span><span class="chip fn"></span> + <span class="chip tp"></span></span></span>
-</div>
-<p>Sensitivity answers: <strong>of all the actual positives, what fraction did we correctly predict as positive?</strong> In fishing terms, of all the tuna in the area, what fraction did we catch? At North Bank, we caught 7 out of 10: 7 / 10 = <strong>70%</strong>. Sensitivity is also called recall or the true positive rate (TPR).</p>
-
-<h3>Specificity, true negative rate</h3>
-<div class="formula">Specificity =
-  <span class="frac"><span>TN</span><span>N</span></span> =
-  <span class="frac"><span><span class="chip tn"></span></span><span><span class="chip tn"></span> + <span class="chip fp"></span></span></span>
-</div>
-<p>Specificity answers: <strong>of all the actual negatives, what fraction did we correctly predict as negative?</strong> In our example, of all the turtles in the area, what fraction did we leave out of the net? At North Bank: 8 / 10 = <strong>80%</strong>. Specificity is also called the true negative rate (TNR).</p>
-
-<h2>Column metrics</h2>
-<h3>Precision, positive predictive value</h3>
-<div class="formula">Precision =
-  <span class="frac"><span>TP</span><span>PP</span></span> =
-  <span class="frac"><span><span class="chip tp"></span></span><span><span class="chip fp"></span> + <span class="chip tp"></span></span></span>
-</div>
-<p>Precision answers: <strong>of all the positive predictions, what fraction were actually positive?</strong> We caught 9 animals, and 7 were tuna. At North Bank, precision is 7 / 9 = <strong>77.8%</strong>. Notice that recall divides by all the tuna, while precision divides by all the animals in the net.</p>
-
-<h3>Negative predictive value</h3>
-<div class="formula">NPV =
-  <span class="frac"><span>TN</span><span>NP</span></span> =
-  <span class="frac"><span><span class="chip tn"></span></span><span><span class="chip tn"></span> + <span class="chip fn"></span></span></span>
-</div>
-<p>Negative predictive value (NPV) answers: <strong>of all the negative predictions, what fraction were actually negative?</strong> Of the 11 animals left in the water at North Bank, 8 were turtles. NPV is 8 / 11 = <strong>72.7%</strong>.</p>
-
-<h2>The extended confusion matrix</h2>
-<p>Each of these four metrics has a partner that measures the mistakes within the same group. If 70% of the tuna are caught, for example, the remaining 30% are missed. These two percentages add up to 100%. The extended confusion matrix shows all eight metrics together.</p>
-<figure class="wide">
-  <div data-cm="8,2,3,7" data-extended></div>
-  <figcaption>The extended confusion matrix for North Bank. Each box around the outside divides a cell by the total for its row or column. The two percentages at opposite ends of any row or column add up to 100%.</figcaption>
-</figure>
-<p>Specificity and the false positive rate describe what happens to turtles. Sensitivity and the false negative rate describe what happens to tuna. NPV and the false omission rate describe the animals left in the water. Precision and the false discovery rate describe the animals in the net. Each pair adds up to 100%, so if you know one, you can find the other by subtracting it from 100%.</p>
-<p>Here are the questions each of our four main metrics answers, both in the fishing example and for a medical test:</p>
-<div class="table-wrap"><table>
-<thead><tr><th>Metric</th><th>Fishing</th><th>Medical (COVID test)</th></tr></thead>
-<tbody>
-<tr><td>Sensitivity</td><td>Of all the tuna in the area, how many did we catch?</td><td>Of everyone infected, how many test positive?</td></tr>
-<tr><td>Specificity</td><td>Of all the turtles in the area, how many did we leave out?</td><td>Of everyone not infected, how many test negative?</td></tr>
-<tr><td>Precision</td><td>Of everything in the net, how much is tuna?</td><td>If you test positive, how likely is it that you are infected?</td></tr>
-<tr><td>NPV</td><td>Of everything left in the water, how much is turtles?</td><td>If you test negative, how likely is it that you are not infected?</td></tr>
-</tbody></table></div>
-
-<h2>Which metrics depend on the fishing location</h2>
-<p>The <strong>prevalence</strong> is the fraction of the population that actually belongs to the positive class. At North Bank, half the animals are tuna (50%). At South Shoals, only 10 of 110 are tuna (9.1%). Compare the metrics for the two locations:</p>
-<div class="table-wrap"><table>
-<thead><tr><th>Metric</th><th>Reads along</th><th class="num">North Bank</th><th class="num">South Shoals</th></tr></thead>
-<tbody>
-<tr class="same"><td>Sensitivity</td><td>Row</td><td class="num">70%</td><td class="num">70%</td></tr>
-<tr class="same"><td>Specificity</td><td>Row</td><td class="num">80%</td><td class="num">80%</td></tr>
-<tr class="same"><td>False negative rate</td><td>Row</td><td class="num">30%</td><td class="num">30%</td></tr>
-<tr class="same"><td>False positive rate</td><td>Row</td><td class="num">20%</td><td class="num">20%</td></tr>
-<tr class="diff"><td>Precision</td><td>Column</td><td class="num">77.8%</td><td class="num">25.9%</td></tr>
-<tr class="diff"><td>Negative predictive value</td><td>Column</td><td class="num">72.7%</td><td class="num">96.4%</td></tr>
-<tr class="diff"><td>Accuracy</td><td>Whole matrix</td><td class="num">75%</td><td class="num">79.1%</td></tr>
-</tbody></table></div>
-<p>The row metrics do not change in this example. Sensitivity depends only on the tuna, and specificity depends only on the turtles. We added 90 turtles with the same mix of readings as before, so the net still leaves 80% of the turtles out and catches 20%.</p>
-<p>The column metrics tell a different story. They mix the two classes together. At South Shoals, we catch the same 7 tuna but 20 turtles instead of 2, so precision falls from 77.8% to 25.9%. Outside the net, there are now 80 turtles and still only 3 missed tuna, so NPV rises from 72.7% to 96.4%.</p>
-<div class="note"><p><strong>If only prevalence changes, sensitivity and specificity stay the same, but precision and NPV can change significantly.</strong> Precision and NPV depend on the population as well as the model and threshold. Recalculate them for the population where you plan to use a model. If the model’s performance within each class changes too, check sensitivity and specificity again.</p></div>
-
-<h3>The same effect in medicine</h3>
-<p>Suppose a medical screening test has 90% sensitivity (it catches 9 out of 10 cases) and 95% specificity (it correctly gives a negative result to 95% of people without the disease). If 1 in 100 people has the disease, here is what we would expect among 10,000 people:</p>
-<ul class="tight">
-<li>100 have the disease, and the test flags 90 of them (true positives).</li>
-<li>9,900 do not, and the test flags 5% of them, which is 495 people (false positives).</li>
-</ul>
-<p>There are 585 positive test results, but only 90 are from people who actually have the disease. Precision is about <strong>15%</strong>. Even though the test has high sensitivity and specificity, the disease is rare. A small error rate applied to a very large group produces many false positives. Meanwhile, 9,405 out of 9,415 negative results are correct, giving an NPV of 99.9%. Appendix A shows how to calculate these values in general.</p>
-
-<h2>Single-number summaries</h2>
-<p>Sometimes we want one number to summarize how well a model is performing. There are several ways to combine the counts in the confusion matrix, each with a different purpose.</p>
-<ul class="tight">
-<li><strong>F1 score:</strong> combines precision and recall using a special kind of average called the harmonic mean. It is high only when both precision and recall are high. It uses TP, FP and FN, but not true negatives.</li>
-<li><strong>Balanced accuracy:</strong> the average of sensitivity and specificity. It gives each class equal weight, even if one class is much larger than the other.</li>
-<li><strong>Matthews correlation coefficient (MCC):</strong> uses all four cells to measure how well the predictions agree with the actual classes. It ranges from −1 to 1: 1 means perfect predictions, 0 means no correlation, and −1 means every prediction is wrong.</li>
-</ul>
-<div class="table-wrap"><table>
-<thead><tr><th>Summary</th><th class="num">North Bank</th><th class="num">South Shoals</th><th class="num">South Shoals, net never cast</th></tr></thead>
-<tbody>
-<tr><td>Accuracy</td><td class="num">75.0%</td><td class="num">79.1%</td><td class="num">90.9%</td></tr>
-<tr><td>Balanced accuracy</td><td class="num">75.0%</td><td class="num">75.0%</td><td class="num">50.0%</td></tr>
-<tr><td>F1 score</td><td class="num">0.74</td><td class="num">0.38</td><td class="num">0</td></tr>
-<tr><td>MCC</td><td class="num">0.50</td><td class="num">0.33</td><td class="num">undefined (often reported as 0)</td></tr>
-</tbody></table></div>
-<p>Notice how the choice of metric changes our conclusion. Accuracy favors never casting the net. Balanced accuracy rates both actual casts the same. F1 and MCC give South Shoals a lower score because the catch contains more turtles. None of these numbers tells us which net is best in every situation. In Part 5, we’ll take into account the cost of each type of mistake.</p>
-
-<section class="try">
-<h2>Try it in the app</h2>
-<ol>
-<li>In <strong>Simulation</strong> mode, note the sensitivity, specificity, precision and NPV at the default threshold.</li>
-<li>Raise the negative class <strong>Sample size</strong> from 100 to 1000, leaving everything else alone. Sensitivity and specificity stay the same. Precision falls and NPV rises.</li>
-<li>Set the negative class back to 100 and then lower it to 10. Predict which way precision and NPV will move before you look.</li>
-<li>Download both locations and load them one at a time. At a threshold of 0.50, compare the confusion matrices and outer metrics with the tables above.</li>
+<h2>Before you start</h2>
+<ol class="tight">
+<li>Open the <a href="../app.html">companion app</a>.</li>
+<li>Download the two fishing datasets:
+<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p></li>
+<li>Keep a notebook or a blank document nearby. Write down your predictions before you check the results. If something happens that you didn’t expect, try to explain why.</li>
 </ol>
-<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p>
-</section>
+<p>The app has two modes. <strong>Simulation</strong> creates score distributions that you can change using sliders. <strong>Upload data</strong> lets you load a CSV file (a spreadsheet-style text file) with a column of scores and a column of actual class labels. In either mode, moving the threshold line updates the confusion matrix, the metrics chart, the ROC curve and the precision-recall curve together.</p>
 
-<section class="appendix">
-<h2>Appendix A: precision and NPV from prevalence</h2>
-<p>Let <i class="math">π</i> (pi) represent prevalence, the fraction of the population that is positive. If there are <i class="math">n</i> observations, the number of positives is <i class="math">πn</i> and the number of negatives is <i class="math">(1 − π)n</i>. We can use sensitivity and specificity to find the expected count in each cell:</p>
-<span class="eq">TP = sens · <i>π</i><i>n</i>,&nbsp;&nbsp; FN = (1 − sens) · <i>π</i><i>n</i>,&nbsp;&nbsp; TN = spec · (1 − <i>π</i>)<i>n</i>,&nbsp;&nbsp; FP = (1 − spec) · (1 − <i>π</i>)<i>n</i></span>
-<p>To find precision and NPV, divide the number of correct predictions in each column by the total for that column. The population size <i class="math">n</i> cancels out:</p>
-<span class="eq">Precision = sens · <i>π</i> / [ sens · <i>π</i> + (1 − spec)(1 − <i>π</i>) ]</span>
-<span class="eq">NPV = spec · (1 − <i>π</i>) / [ spec · (1 − <i>π</i>) + (1 − sens) · <i>π</i> ]</span>
-<p>These formulas are an application of Bayes’ theorem. Precision is the probability that an observation is actually positive, given that the model predicted positive. Sensitivity and specificity describe the classifier at a given threshold; prevalence describes the population. At South Shoals, sens = 0.7, spec = 0.8 and <i class="math">π</i> = 1/11, giving precision = 0.7 / (0.7 + 0.2 × 10) = 0.259. This matches the table. In our medical screening example, precision = 0.009 / (0.009 + 0.0495) ≈ 0.154.</p>
-<p>When positives become extremely rare (<i class="math">π</i> approaches 0), precision approaches 0 as long as specificity is below 100%. Similarly, when negatives become extremely rare (<i class="math">π</i> approaches 1), NPV approaches 0 as long as sensitivity is below 100%.</p>
+<h2>Lab 1: The four outcomes</h2>
+<p><em>From Part 1.</em> Load the North Bank dataset. Set the <strong>Positive class</strong> to “tuna,” so that catching a tuna counts as a true positive.</p>
+<ol class="tight">
+<li>Move the threshold to 0.50. Write down the four counts in the confusion matrix: TN, FP, FN and TP.</li>
+<li><strong>Predict:</strong> what happens if you raise the threshold to 0.70? Which of the four counts will change, and by how much?</li>
+<li>Move the threshold to 0.70 and check.</li>
+</ol>
+<details><summary>Answer</summary>
+<p>At 0.50, the matrix shows TN = 8, FP = 2, FN = 3 and TP = 7. At 0.70, the net is smaller. Two tuna (with readings of 0.65 and 0.55) and one turtle (with a reading of 0.60) are no longer caught. The turtle at 0.75 is still caught. The new counts are TN = 9, FP = 1, FN = 5 and TP = 5.</p>
+</details>
 
-<h2>Appendix B: summary metrics</h2>
-<span class="eq">F1 = 2 · precision · recall / (precision + recall) = 2TP / (2TP + FP + FN)</span>
-<span class="eq">Balanced accuracy = (sensitivity + specificity) / 2</span>
-<span class="eq">MCC = (TP · TN − FP · FN) / √[ (TP + FP)(TP + FN)(TN + FP)(TN + FN) ]</span>
-<p>North Bank: F1 = 14 / 19 = 0.737, MCC = 50 / √9900 = 0.503. South Shoals: F1 = 14 / 37 = 0.378, MCC = 500 / √2,241,000 = 0.334. MCC is undefined when any row or column total is zero, as when the net is never cast; libraries such as scikit-learn report 0 in that case.</p>
-</section>
+<h2>Lab 2: Prevalence</h2>
+<p><em>From Part 2.</em></p>
+<ol class="tight">
+<li>With North Bank loaded and the threshold at 0.50, record sensitivity, specificity, precision and negative predictive value (NPV).</li>
+<li><strong>Predict:</strong> South Shoals has more turtles but the same distribution of readings within each class. Which of the four metrics will stay the same at a threshold of 0.50?</li>
+<li>Load South Shoals, set the positive class to “tuna,” and move the threshold to 0.50. Compare the metrics with your prediction.</li>
+<li>Switch to <strong>Simulation</strong> mode. Set the positive class <strong>Sample size</strong> to 10 and leave the negative class at 100. Note the precision. Then raise the positive class sample size to 1000 and watch what happens.</li>
+</ol>
+<details><summary>Answer</summary>
+<p>Sensitivity stays at 70% and specificity stays at 80%, because each measures the fraction of one actual class that was classified correctly. Precision falls from 77.8% to 25.9% because the net catches more turtles. NPV rises from 72.7% to 96.4% because more of the animals left in the water are turtles. In Simulation mode, changing only the sample sizes has the same effect: precision rises when positives become more common and falls when they become rarer. Sensitivity and specificity remain unchanged.</p>
+</details>
 
-<div class="pager"><a href="part-1-errors.html">Previous: Classification Errors</a><a href="part-3-thresholds.html">Next: Scores, thresholds, and the snapshot</a></div>
+<h2>Lab 3: Thresholds</h2>
+<p><em>From Part 3.</em></p>
+<ol class="tight">
+<li>In <strong>Simulation</strong> mode, use the default settings. Drag the threshold from the far left to the far right. Describe how sensitivity and specificity change.</li>
+<li>Load North Bank. Under <strong>Plotted metrics</strong>, choose <strong>Clear all</strong>, then add only precision. Find places where precision falls as you raise the threshold. Why does this happen?</li>
+</ol>
+<details><summary>Answer</summary>
+<p>As we raise the threshold, sensitivity falls from 100% to 0% and specificity rises from 0% to 100%. In the North Bank dataset, raising the threshold past a tuna’s score can lower precision if turtles remain in the net. For example, just above 0.72, a tuna is removed from the catch, while the turtle at 0.75 remains. The fraction of the catch that is tuna goes down.</p>
+</details>
+
+<h2>Lab 4: Curves</h2>
+<p><em>From Part 4.</em></p>
+<ol class="tight">
+<li>Load North Bank and record the area under the ROC curve (AUC).</li>
+<li><strong>Predict:</strong> will South Shoals have a higher, lower or identical AUC?</li>
+<li>Load South Shoals to check. Also compare its precision-recall curve with the one for North Bank.</li>
+<li>In <strong>Simulation</strong> mode, experiment with the mode (peak) and spread of the two score distributions. Find settings that give an AUC close to 0.5 and settings that give an AUC above 0.95.</li>
+</ol>
+<details><summary>Answer</summary>
+<p>Both locations have an AUC of 0.84. The ROC curve uses the fraction of each actual class that is caught, and those fractions are the same at both locations. The precision-recall curve is lower at South Shoals because tuna are less common. In Simulation mode, similar score distributions give an AUC near 0.5. Moving the peaks far apart, making the spreads small, or doing both can raise the AUC above 0.95.</p>
+</details>
+
+<h2>Lab 5: Costs</h2>
+<p><em>From Part 5.</em> The app tells you how many mistakes were made at each threshold. You’ll use those counts to calculate the total cost. Assume it costs $500 to catch a turtle and $400 to miss a tuna.</p>
+<ol class="tight">
+<li>Load North Bank. At thresholds of 0.50, 0.65 and 0.80, record the false positive (FP) and false negative (FN) counts. Calculate the total cost for each threshold by hand.</li>
+<li>Repeat for South Shoals.</li>
+<li>Check your answers with the cost explorer in <a href="tutorial-part-5-threshold.html">Part 5</a>.</li>
+</ol>
+<details><summary>Answer</summary>
+<p>North Bank costs: $2,200 at 0.50, $2,100 at 0.65 and $2,400 at 0.80. Of these choices, 0.65 is best. South Shoals costs: $11,200 at 0.50, $6,600 at 0.65 and $2,400 at 0.80. Here, 0.80 is best. The sonar and error costs are the same, but there are more turtles at South Shoals, making a smaller net the better choice.</p>
+</details>
+
+<h2>Lab 6: A better sonar</h2>
+<p><em>From Part 6.</em> Use <strong>Simulation</strong> mode.</p>
+<ol class="tight">
+<li>Set both spreads to 0.5. Raise the positive class mode (the peak of its distribution) from 0.30 to 0.90 in steps. Record the AUC after each change.</li>
+<li>Return the positive class mode to 0.75. Reduce both spreads from 0.5 to 0.2 and record the AUC again.</li>
+<li><strong>Explain:</strong> what would each of these changes mean for the sonar in our fishing example?</li>
+</ol>
+<details><summary>Answer</summary>
+<p>The AUC rises as the peaks move farther apart and as the spreads become smaller. Moving the peaks apart represents a sonar that gives tuna and turtles more distinct readings. Reducing the spread represents a sonar that gives more consistent readings within each class. Both changes can reduce overlap between the two distributions, making it easier to tell tuna from turtles. This moves the ROC curve closer to the top-left corner.</p>
+</details>
+
+<h2>Final project: your own data</h2>
+<p>Choose a binary classification problem for which you have model scores and actual class labels. Examples include a spam filter, a model that predicts whether customers will leave, a fraud detection model, or a model from a class or a Kaggle competition. Prepare a CSV with two columns: one containing the scores and one containing the true class labels. Scores can be probabilities, log-odds or any other numeric score that increases as the model becomes more confident in the positive class.</p>
+<p>Load your file into the app and choose which class is positive. Write a one-page report that answers the following questions:</p>
+<ol class="tight">
+<li><strong>The population.</strong> How many actual positives and negatives are there? What fraction are positive (the prevalence)? What accuracy would you get if you always predicted the more common class?</li>
+<li><strong>The model.</strong> What is the AUC? Look at the two score distributions. Where is it hardest for the model to tell positives and negatives apart?</li>
+<li><strong>The curves.</strong> How far above the baseline is the precision-recall curve? If you were explaining whether this model is worth using, which chart would you show: the ROC curve or the precision-recall curve? Why?</li>
+<li><strong>The costs.</strong> Estimate how much each type of mistake costs. Which threshold gives the lowest total cost? Try different error costs. How much do they have to change before a different threshold becomes the best choice?</li>
+<li><strong>The decision.</strong> Report the confusion matrix, precision and recall for the threshold you chose. Suppose you use the same model and threshold on a population with half the prevalence, but the same score distribution within each class. Which results would change?</li>
+</ol>
+<details><summary>Checklist for a strong report</summary>
+<ul class="tight">
+<li>Compares the model’s accuracy with the accuracy of always predicting the more common class.</li>
+<li>Reports the prevalence alongside each precision and NPV value.</li>
+<li>Explains how both error costs were estimated and checks whether the chosen threshold changes across a range of costs.</li>
+<li>Explains why the chosen threshold makes sense, considering both types of mistakes.</li>
+<li>States whether the scores were evaluated using training data or a separate test set.</li>
+</ul>
+</details>
+
+<div class="pager"><a href="tutorial-part-6-better-classifier.html">Previous: Building a better classifier</a><span></span></div>
 <footer>Stratus Data learning series. Companion app: <a href="../app.html">Classification Metrics</a>.</footer>
 </main>
 <script>/* Canonical data: the same sonar readings are used in every part of the series. */

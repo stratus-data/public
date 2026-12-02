@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Part 6: Building a better classifier | Binary Classification Metrics</title>
+<title>Part 4: Curves: ROC and precision-recall | Binary Classification Metrics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,400;0,600;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -160,138 +160,138 @@ table.sweep tr.hl td{background:var(--surface);font-weight:600}
 </style>
 </head>
 <body>
-<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="part-5-threshold.html">Part 5: Choosing a threshold</a></li><li class="current"><a href="part-6-better-classifier.html" aria-current="page">Part 6: Building a better classifier</a></li><li><a href="capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
+<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="tutorial-part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="tutorial-part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="tutorial-part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li class="current"><a href="tutorial-part-4-curves.html" aria-current="page">Part 4: Curves: ROC and precision-recall</a></li><li><a href="tutorial-part-5-threshold.html">Part 5: Choosing a threshold</a></li><li><a href="tutorial-part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li><a href="tutorial-capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
 <main>
-<p class="kicker">Part 6 of 6, plus a capstone lab</p>
-<h1>Building a better classifier</h1>
-<p class="lede">So far, we’ve focused on choosing the best threshold for a given model. But what if we improve the model itself? In this part, we’ll see how a better sonar changes the ROC curve, how to estimate its value, and how to turn its readings into meaningful probabilities.</p>
+<p class="kicker">Part 4 of 6, plus a capstone lab</p>
+<h1>Curves: ROC and precision-recall</h1>
+<p class="lede">In Part 3, we saw that every threshold produces a different confusion matrix. Now we’ll see how to compare the results for all those thresholds on two charts: the ROC curve and the precision-recall curve. Each chart shows the possible trade-offs we can make using the same sonar.</p>
 
-<h2>Moving along the curve versus moving the curve</h2>
-<p>When we change the net size, we move along the ROC curve. A larger net may catch more tuna, but it may also catch more turtles. A smaller net may leave more turtles out, but it may also miss more tuna. We are choosing between the results the sonar makes possible. The curve itself does not change.</p>
-<p>If we improve the sonar, we can change the curve itself. In the ideal case, the curve moves toward the top-left corner, letting us catch more tuna for the same fraction of turtles caught. That gives us more options, including the possibility of reducing both kinds of error at once.</p>
-
-<h2>Separation</h2>
-<p>A sonar can more easily tell tuna from turtles when their readings fall into different ranges. The less the two score distributions overlap, the easier it is to choose a threshold that separates them. Two things affect this overlap:</p>
+<h2>One threshold, one point</h2>
+<p>At North Bank, a threshold of 0.50 catches 7 of the 10 tuna and 2 of the 10 turtles. Let’s describe that catch using two pairs of metrics:</p>
 <ul class="tight">
-<li><strong>The distance between the peaks.</strong> If most tuna have high readings and most turtles have low readings, it is easier to tell them apart.</li>
-<li><strong>The spread of each group.</strong> Even when the peaks are far apart, the readings can be spread out over a wide range. The two groups may still overlap in the middle.</li>
+<li><strong>True positive rate</strong> (sensitivity) = 7 / 10 = 70%, and <strong>false positive rate</strong> = 2 / 10 = 20%.</li>
+<li><strong>Recall</strong> (another name for sensitivity) = 70%, and <strong>precision</strong> = 7 / 9 = 77.8%.</li>
 </ul>
-<p>Use the sliders to change the distance between the peaks and the spread of the readings. Watch how those changes affect the ROC curve and the lowest possible cost.</p>
+<p>We can use each pair of numbers as the coordinates of a point on a chart. Changing the threshold gives us another point. If we plot these points for all the thresholds, we get a curve.</p>
+
+<h2>Building the curves by hand</h2>
+<p>Start with an empty net by setting the threshold above the highest sonar reading. Then lower the threshold until the next animal joins the net. At North Bank, the readings are all different, so each step adds one animal:</p>
+<ul class="tight">
+<li>When a <strong>tuna</strong> joins the net, we have caught one more of the 10 tuna. The true positive rate increases by 1/10, so the point on the ROC curve moves <strong>up</strong>.</li>
+<li>When a <strong>turtle</strong> joins the net, we have caught one more of the 10 turtles. The false positive rate increases by 1/10, so the point on the ROC curve moves <strong>right</strong>.</li>
+</ul>
+<p>Move the slider to lower or raise the threshold. Watch how the point moves on both charts.</p>
 <figure class="wide">
-  <div class="panel controls-grid">
-    <div class="control"><label for="s-gap">Distance between peaks</label><input id="s-gap" type="range" min="0" max="0.9" step="0.05" value="0.5"><output id="s-gap-out">0.50</output></div>
-    <div class="control"><label for="s-spread">Spread</label><input id="s-spread" type="range" min="0.1" max="1" step="0.05" value="0.5"><output id="s-spread-out">0.50</output></div>
+  <div class="svgbox" id="p4-lineup"></div>
+  <div class="control">
+    <label for="p4-t">Threshold</label>
+    <input id="p4-t" type="range" min="0" max="1" step="0.01" value="0.5">
+    <output id="p4-t-out" for="p4-t">0.50</output>
   </div>
   <div class="pair">
-    <div><h4>Score distributions</h4><div class="svgbox" id="s-dist"></div></div>
-    <div><h4>ROC curve</h4><div class="svgbox" id="s-roc"></div></div>
+    <div><h4>ROC curve</h4><div class="svgbox" id="p4-roc"></div></div>
+    <div><h4>Precision-recall curve</h4><div class="svgbox" id="p4-pr"></div></div>
   </div>
-  <p class="stat" id="s-stat"></p>
-  <figcaption>Score distributions for 100 turtles (green) and 100 tuna (blue), using the companion app’s default settings. The minimum cost is calculated using the Part 5 prices: $500 for catching a turtle and $400 for missing a tuna.</figcaption>
+  <p class="stat" id="p4-stat"></p>
+  <figcaption>North Bank. Each large dot shows the result for the current threshold. The dotted diagonal on the ROC chart shows what we would expect if we cast the net at random. The dotted horizontal line on the precision-recall chart is the fraction of all animals that are tuna.</figcaption>
+</figure>
+<p>The table shows how the metrics change each time we lower the threshold enough to add one more animal to the net.</p>
+<div class="table-wrap"><table class="sweep" id="p4-table"></table></div>
+
+<h2>Reading the ROC curve</h2>
+<p>ROC stands for “receiver operating characteristic,” a name that comes from radar engineering in the 1940s. On the horizontal axis is the false positive rate (the fraction of turtles caught). On the vertical axis is the true positive rate (the fraction of tuna caught). Each point answers a question: how many of the tuna can we catch for a given fraction of turtles caught?</p>
+<ul class="tight">
+<li><strong>The bottom-left corner</strong> (0, 0) is an empty net: no tuna and no turtles.</li>
+<li><strong>The top-right corner</strong> (1, 1) is a net that catches everything.</li>
+<li><strong>The top-left corner</strong> (0, 1) is the perfect catch: every tuna and no turtles.</li>
+<li><strong>The diagonal</strong> shows what we expect if the net catches animals at random. On average, it catches the same fraction of tuna as of turtles.</li>
+</ul>
+<p>A good sonar places tuna near the top of the list of scores. That means we can catch many tuna before we catch any turtles. At North Bank, the four highest readings all belong to tuna, so the curve starts with four steps straight up. A curve closer to the top-left corner lets us catch more tuna for the same fraction of turtles.</p>
+
+<h2>The area under the curve</h2>
+<p>We can summarize the ROC curve using one number: the <strong>area under the ROC curve (AUC)</strong>. It measures the amount of space between the curve and the horizontal axis. For North Bank, the AUC is <strong>0.84</strong>.</p>
+<p>There is another way to understand AUC. Imagine choosing one tuna and one turtle at random. The AUC is the chance that the tuna gets the higher score, counting a tie as half a win. Since North Bank has 10 tuna and 10 turtles, there are 100 possible pairs. The grid below compares all 100.</p>
+<figure>
+  <div id="p4-pairs"></div>
+  <div class="legend"><span><span class="sw tp"></span>Tuna reads higher</span><span><span class="sw fp"></span>Turtle reads higher</span></div>
+  <figcaption>Each row represents a tuna and each column represents a turtle, labeled with its sonar reading. In 84 out of 100 comparisons, the tuna has the higher reading. That gives us an AUC of 84 / 100 = 0.84.</figcaption>
 </figure>
 <ul class="tight">
-<li>When the peaks are far apart and the spreads are small, the curve moves toward the top-left corner, and AUC gets closer to 1.</li>
-<li>When the two peaks overlap in this simulation, the distributions are identical. The ROC curve follows the diagonal, and AUC is 0.5. The sonar is no more useful than casting the net at random.</li>
-<li>In this simulation, improving separation raises the AUC and lowers the minimum cost. A better model can make it possible to find a threshold with fewer costly mistakes.</li>
+<li>An AUC of <strong>1</strong> means every tuna scores higher than every turtle. There is a threshold that catches every tuna and no turtles.</li>
+<li>An AUC of <strong>0.5</strong> means a randomly chosen tuna is no more likely to score higher than a randomly chosen turtle than the other way around (counting ties as half). Random guessing has an AUC of 0.5.</li>
 </ul>
+<p>AUC measures how well the sonar puts tuna ahead of turtles in the list of scores. It does not tell us which net size to use. We’ll make that decision in Part 5.</p>
 
-<h2>An upgraded sonar at North Bank</h2>
-<p>Imagine the fisherman buys an upgraded sonar, Sonar B, and returns to North Bank. The tuna have the same readings as before, but two turtles that used to get high readings now score lower: 0.75 becomes 0.58, and 0.60 becomes 0.50.</p>
+<h2>Reading the precision-recall curve</h2>
+<p>The precision-recall curve uses the same thresholds but shows different metrics. On the horizontal axis is recall (the fraction of all tuna we caught). On the vertical axis is precision (the fraction of the catch that is tuna).</p>
+<ul class="tight">
+<li>When a <strong>tuna</strong> joins the net, recall increases. Precision also increases, unless the catch was already 100% tuna.</li>
+<li>When a <strong>turtle</strong> joins the net, recall stays the same. Precision decreases if the net contains tuna.</li>
+</ul>
+<p>The perfect catch is in the <strong>top-right corner</strong>: we catch 100% of the tuna, and 100% of the catch is tuna. A net cast at random gives us a useful reference line, called a baseline. On average, its catch has the same mix of animals as the whole population. At North Bank, 50% of the animals are tuna, so the baseline is 50% precision.</p>
+
+<h2>Moving to South Shoals</h2>
+<p>In Part 2, we saw that changing only the mix of tuna and turtles leaves row metrics unchanged but can change column metrics. Let’s see what that means for our two curves.</p>
 <figure class="wide">
   <div class="pair">
-    <div><h4>ROC curves</h4><div class="svgbox" id="b-roc"></div></div>
-    <div><h4>Total cost by threshold</h4><div class="svgbox" id="b-cost"></div></div>
+    <div><h4>ROC: North Bank and South Shoals</h4><div class="svgbox" id="p4-roc2"></div></div>
+    <div><h4>Precision-recall: North Bank and South Shoals</h4><div class="svgbox" id="p4-pr2"></div></div>
   </div>
   <div class="legend">
-    <span><span class="sw line" style="background:var(--m-sens)"></span>Original sonar (AUC 0.84)</span>
-    <span><span class="sw line" style="background:var(--m-spec)"></span>Sonar B (AUC 0.88)</span>
+    <span><span class="sw line" style="background:var(--m-sens)"></span>North Bank (10 tuna, 10 turtles)</span>
+    <span><span class="sw line" style="background:var(--m-prec)"></span>South Shoals (10 tuna, 100 turtles)</span>
   </div>
-  <figcaption>Results at North Bank using each sonar and the same prices from Part 5. Sonar B’s ROC curve is never below the original sonar’s curve. Its lowest possible cost is $500 less.</figcaption>
+  <figcaption>The ROC curves overlap exactly. At South Shoals, the precision-recall curve is lower at thresholds that catch turtles, and the baseline falls to 9.1% because tuna are less common there.</figcaption>
 </figure>
-<div class="table-wrap"><table>
-<thead><tr><th></th><th class="num">Original sonar</th><th class="num">Sonar B</th></tr></thead>
-<tbody>
-<tr><td>AUC</td><td class="num">0.84</td><td class="num">0.88</td></tr>
-<tr><td>Best threshold</td><td class="num">0.65</td><td class="num">0.65</td></tr>
-<tr><td>Catch at the best threshold</td><td class="num">6 tuna, 1 turtle</td><td class="num">6 tuna, 0 turtles</td></tr>
-<tr><td>Lowest total cost</td><td class="num">$2,100</td><td class="num">$1,600</td></tr>
-</tbody></table></div>
-<p>In this example, the best catch with Sonar B costs $500 less than the best catch with the original sonar. This gives us a way to estimate the value of an improved model. Compare the lowest cost you can achieve with each model using the population and error costs that matter in practice.</p>
-
-<h2>Where better separation comes from</h2>
-<p>A model needs useful information to distinguish one class from another. Here are three ways to help it do that:</p>
 <ul class="tight">
-<li><strong>Better information.</strong> Suppose a sonar could also measure an animal’s swimming speed and body shape. These measurements might help it tell tuna from turtles more accurately. In machine learning, the information a model uses to make predictions is called its <strong>features</strong>. Adding useful features can make a big difference.</li>
-<li><strong>More and better examples.</strong> A model learns from labeled examples, where we know both the readings and what the animal actually is. The more useful and correctly labeled examples it has, the better its chance of learning patterns that work on new animals.</li>
-<li><strong>A better learning method.</strong> Different methods learn patterns in different ways. Some can find more complex relationships between features. A more advanced method may help, especially when we already have useful information and good examples to learn from.</li>
+<li><strong>The ROC curve is the same at both locations.</strong> Its two axes use row metrics: the fraction of tuna caught and the fraction of turtles caught. Neither rate changes when we multiply the number of turtles at every score by ten. The AUC remains 0.84.</li>
+<li><strong>The precision-recall curve is lower at South Shoals.</strong> Precision uses both classes together. When we catch any turtles at North Bank, the same threshold catches ten times as many at South Shoals. Recall stays the same, but precision drops.</li>
+</ul>
+<p>The two charts help us answer different questions:</p>
+<ul class="tight">
+<li>Use the <strong>ROC curve</strong> to compare how well models separate the two classes. It is unaffected by prevalence alone, as long as the score distribution within each class stays the same.</li>
+<li>Use the <strong>precision-recall curve</strong> when positives are rare and you want to understand the quality of the positive predictions. It shows how precision and recall trade off in the population where the model will be used.</li>
 </ul>
 
-<h3>Test on fresh animals</h3>
-<p>A model can become very good at recognizing the exact examples it learned from without doing as well on new examples. This is called <strong>overfitting</strong>. To see how well a model is likely to work in practice, set aside labeled examples that it does not see during training or tuning. This group is called a <strong>test set</strong>. Once the model and threshold have been chosen, use the test set to measure the ROC curve, AUC and costs on unseen examples.</p>
-
-<h2>Ranking and calibration</h2>
-<p>There are two different questions we can ask about the quality of a model’s scores:</p>
-<ul class="tight">
-<li><strong>Ranking:</strong> Does the sonar tend to give tuna higher readings than turtles? The ROC curve and AUC measure how well it does this.</li>
-<li><strong>Calibration:</strong> Can we interpret the reading as a probability? For example, among animals with a score near 0.7, are about 70% actually tuna?</li>
-</ul>
-<p>In Part 5, we saw that calibrated probabilities let us choose a threshold directly from the two error costs. To check calibration, group animals into ranges of similar readings. For each group, compare the average reading with the fraction of animals that really are tuna.</p>
-<div class="table-wrap"><table>
-<thead><tr><th>Readings</th><th class="num">Animals</th><th class="num">Average reading</th><th class="num">Share that are tuna</th></tr></thead>
-<tbody>
-<tr><td>0.00 to 0.19</td><td class="num">4</td><td class="num">0.11</td><td class="num">0%</td></tr>
-<tr><td>0.20 to 0.39</td><td class="num">4</td><td class="num">0.28</td><td class="num">50%</td></tr>
-<tr><td>0.40 to 0.59</td><td class="num">4</td><td class="num">0.47</td><td class="num">50%</td></tr>
-<tr><td>0.60 to 0.79</td><td class="num">4</td><td class="num">0.68</td><td class="num">50%</td></tr>
-<tr><td>0.80 to 1.00</td><td class="num">4</td><td class="num">0.88</td><td class="num">100%</td></tr>
-</tbody></table></div>
-<p>At North Bank, the original sonar ranks the animals fairly well. But its scores do not appear to be calibrated: the group with an average reading of 0.28 and the group averaging 0.68 both contain 50% tuna. Each group has only four animals, so this is just an illustration. To assess calibration reliably, we need many more labeled examples.</p>
-<p>We can improve calibration by learning how to convert raw scores into probabilities using labeled examples. Two common methods are <strong>Platt scaling</strong>, which usually fits a smooth, rising S-shaped curve, and <strong>isotonic regression</strong>, which fits a staircase that never goes down. If the conversion preserves the order of every score, the ROC curve and AUC do not change; only the threshold values change. Isotonic regression can assign the same probability to different scores, so it may introduce ties and change the ROC curve and AUC.</p>
-<p>Calibration also depends on the population. Suppose our sonar is calibrated at North Bank, where half the animals are tuna. If we move to South Shoals, where only 1 in 11 animals is a tuna, those probabilities will be too high if the score distributions within each class remain the same. Appendix B shows how to adjust probabilities when only prevalence changes.</p>
-
-<h2>The whole picture</h2>
-<p>Throughout the series, we’ve changed four different things. Each one affects a different aspect of the results:</p>
-<div class="table-wrap"><table>
-<thead><tr><th>Setting</th><th>On the boat</th><th>In machine learning</th><th>What it shapes</th></tr></thead>
-<tbody>
-<tr><td>Population</td><td>The fishing location</td><td>Prevalence</td><td>Precision, NPV, accuracy and the precision-recall curve</td></tr>
-<tr><td>Model</td><td>The sonar</td><td>Score separation</td><td>The ROC curve and the AUC</td></tr>
-<tr><td>Threshold</td><td>The size of the net</td><td>Decision threshold</td><td>The point on each curve and the confusion matrix</td></tr>
-<tr><td>Costs</td><td>Price of a tuna, harm to a turtle</td><td>Error costs</td><td>Which point on the curve is best</td></tr>
-</tbody></table></div>
-<p>In the capstone lab, you’ll put these ideas together using the companion app, and then apply them to your own dataset.</p>
+<h2>What comes next</h2>
+<p>Each point on these curves represents a possible choice of threshold. But which one should we choose? In Part 5, we’ll estimate the cost of each kind of error and find the threshold that gives us the lowest total cost.</p>
 
 <section class="try">
 <h2>Try it in the app</h2>
 <ol>
-<li>In <strong>Simulation</strong> mode, move the two <strong>Mode</strong> sliders farther apart. Watch the AUC rise. Then move the modes together until the AUC is close to 0.5.</li>
-<li>Keep the modes at 0.25 and 0.75 and lower both <strong>Spread</strong> sliders. Notice that the two distributions overlap less and the ROC curve moves toward the top-left corner.</li>
-<li>Give one class a small spread and the other a large spread. Compare the shape of the ROC curve with the shape when the two spreads are equal.</li>
+<li>Load the North Bank data and set the positive class to “tuna.” The ROC chart shows an AUC of 0.84.</li>
+<li>Drag the threshold. The dark dot moves along both curves. Find the threshold where the ROC dot sits at (0.2, 0.7).</li>
+<li>Load the South Shoals data. Compare the ROC curve, the AUC and the precision-recall curve with North Bank.</li>
+<li>In <strong>Simulation</strong> mode, change the negative class <strong>Sample size</strong> from 100 to 1000. The ROC curve stays the same and the precision-recall curve drops.</li>
 </ol>
+<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p>
 </section>
 
 <section class="appendix">
-<h2>Appendix A: AUC and separation for normal distributions</h2>
-<p>Suppose the scores for each class follow a normal (bell-shaped) distribution, with the same standard deviation <i class="math">σ</i> (a measure of spread). Let the negative and positive means be <i class="math">μ</i><sub>N</sub> &lt; <i class="math">μ</i><sub>P</sub>. We measure their separation in standard deviations: <i class="math">d</i>′ = (<i class="math">μ</i><sub>P</sub> − <i class="math">μ</i><sub>N</sub>) / <i class="math">σ</i>. Then</p>
-<span class="eq">AUC = Φ(<i>d</i>′ / √2)</span>
-<p>Here Φ is the standard normal cumulative distribution function. If the means are one standard deviation apart (<i class="math">d</i>′ = 1), AUC ≈ 0.76. If they are two standard deviations apart (<i class="math">d</i>′ = 2), AUC ≈ 0.92. Increasing the distance between the means or reducing the spread increases <i class="math">d</i>′.</p>
-<p>The explorer above uses Beta distributions with the companion app’s settings: a mode <i class="math">w</i> and spread <i class="math">s</i> give <i class="math">k</i> = 2/<i class="math">s</i>, <i class="math">a</i> = <i class="math">w</i>(<i class="math">k</i> − 2) + 1 and <i class="math">b</i> = (1 − <i class="math">w</i>)(<i class="math">k</i> − 2) + 1, with the two modes placed symmetrically around 0.5.</p>
+<h2>Appendix A: the AUC as a probability</h2>
+<p>Let <i class="math">X</i><sub>P</sub> be the score of a randomly chosen positive and <i class="math">X</i><sub>N</sub> the score of a randomly chosen negative. AUC counts the probability that the positive scores higher, plus half the probability of a tie:</p>
+<span class="eq">AUC = Pr(<i>X</i><sub>P</sub> &gt; <i>X</i><sub>N</sub>) + ½ Pr(<i>X</i><sub>P</sub> = <i>X</i><sub>N</sub>)</span>
+<p>A dataset with <i class="math">P</i> positives and <i class="math">N</i> negatives has <i class="math">P</i> × <i class="math">N</i> possible positive-negative pairs. AUC is the fraction of comparisons the positive wins, counting ties as half a win. In statistics, the same calculation is known as the Mann–Whitney U statistic divided by <i class="math">PN</i>. The companion app calculates AUC this way.</p>
+<p>Why does counting pairs give us the area under the ROC curve? With distinct scores, each positive adds a vertical step of height 1/<i class="math">P</i> and each negative adds a horizontal step of width 1/<i class="math">N</i>. Each positive contributes a strip whose width is the fraction of negatives that scored below it. Adding the areas of all these strips gives us the fraction of winning pairs.</p>
 
-<h2>Appendix B: calibration methods and new locations</h2>
-<p><strong>Platt scaling</strong> fits <i class="math">p</i> = 1 / (1 + exp(−(<i class="math">a</i>·<i class="math">s</i> + <i class="math">b</i>))) to labeled examples, where <i class="math">s</i> is the raw score. <strong>Isotonic regression</strong> fits a step function that never decreases and best matches the labels. A strictly increasing conversion preserves the original ranking, so the ROC curve and AUC stay the same. Isotonic regression may create ties, which can change both.</p>
-<p>Suppose a probability <i class="math">p</i> is calibrated at prevalence <i class="math">π</i>, and the prevalence changes to <i class="math">π</i>′. If the score distribution within each class stays the same, we can adjust the probability by first adjusting its odds:</p>
-<span class="eq"><i>p</i>′ / (1 − <i>p</i>′) = [<i>p</i> / (1 − <i>p</i>)] × [<i>π</i>′ / (1 − <i>π</i>′)] / [<i>π</i> / (1 − <i>π</i>)]</span>
-<p>At North Bank, <i class="math">π</i> = 0.5. At South Shoals, <i class="math">π</i>′ = 1/11. Moving from North Bank to South Shoals multiplies the odds by 0.1. A calibrated probability of 0.8 has odds of 4 (four to one). Multiplying by 0.1 gives odds of 0.4, which corresponds to a new probability of about 0.29.</p>
+<h2>Appendix B: connecting the points</h2>
+<p>On an ROC curve, the straight line between neighboring points has a meaning: randomly choosing between the two thresholds can produce any point on that line in expectation. On a precision-recall curve, precision does not change in direct proportion to recall. Drawing straight lines can overstate precision between points. For small datasets, focus on the actual plotted points. <strong>Average precision</strong> (AP) summarizes the precision-recall curve by weighting precision by how much recall increases at each step:</p>
+<span class="eq">AP = Σ<sub><i>k</i></sub> (recall<sub><i>k</i></sub> − recall<sub><i>k</i>−1</sub>) · precision<sub><i>k</i></sub></span>
+<p>At North Bank, AP ≈ 0.86. At South Shoals, AP ≈ 0.55.</p>
+
+<h2>Appendix C: the curves from score distributions</h2>
+<p>Using the notation from Part 3, the ROC curve consists of the points (1 − <i class="math">F</i><sub>N</sub>(<i class="math">t</i>), 1 − <i class="math">F</i><sub>P</sub>(<i class="math">t</i>)) for all thresholds <i class="math">t</i>. The formula contains no prevalence term. This is why changing prevalence alone leaves the ROC curve unchanged. The precision-recall curve consists of the points (1 − <i class="math">F</i><sub>P</sub>(<i class="math">t</i>), Precision(<i class="math">t</i>)). Precision does depend on prevalence <i class="math">π</i>. For a fixed prevalence, we can convert ROC points into precision-recall points and recover the false positive rate from recall and precision wherever those quantities define it.</p>
 
 <h2>Further reading</h2>
 <ul class="tight">
-<li>Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In <i>Advances in Large Margin Classifiers</i>. MIT Press.</li>
-<li>Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. <i>Proceedings of the 22nd International Conference on Machine Learning</i>.</li>
-<li>Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: a simple procedure. <i>Neural Computation</i>, 14(1), 21–41.</li>
+<li>Fawcett, T. (2006). An introduction to ROC analysis. <i>Pattern Recognition Letters</i>, 27(8), 861–874.</li>
+<li>Hanley, J. A., and McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. <i>Radiology</i>, 143(1), 29–36.</li>
+<li>Davis, J., and Goadrich, M. (2006). The relationship between precision-recall and ROC curves. <i>Proceedings of the 23rd International Conference on Machine Learning</i>.</li>
+<li>Saito, T., and Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. <i>PLOS ONE</i>, 10(3), e0118432.</li>
 </ul>
 </section>
 
-<div class="pager"><a href="part-5-threshold.html">Previous: Choosing a threshold</a><a href="capstone-lab.html">Next: Guided lab</a></div>
+<div class="pager"><a href="tutorial-part-3-thresholds.html">Previous: Scores, thresholds, and the snapshot</a><a href="tutorial-part-5-threshold.html">Next: Choosing a threshold</a></div>
 <footer>Stratus Data learning series. Companion app: <a href="../app.html">Classification Metrics</a>.</footer>
 </main>
 <script>/* Canonical data: the same sonar readings are used in every part of the series. */
@@ -483,62 +483,59 @@ const money = v => '$' + Math.round(v).toLocaleString('en-US');
 
 document.body.insertAdjacentHTML('afterbegin', iconDefs());
 (function () {
-  const $ = id => document.getElementById(id);
-  const G = 800, xs = Array.from({ length: G + 1 }, (_, i) => i / G);
-  function beta(w, s) {
-    const k = 2 / s, a = w * (k - 2) + 1, b = (1 - w) * (k - 2) + 1;
-    const raw = xs.map(x => (x === 0 && a < 1) || (x === 1 && b < 1) ? 0 : Math.pow(x, a - 1) * Math.pow(1 - x, b - 1));
-    const cdf = [0]; for (let i = 1; i <= G; i++) cdf.push(cdf[i - 1] + (raw[i] + raw[i - 1]) / 2);
-    const Z = cdf[G]; return { pdf: raw.map(v => v / Z * G), cdf: cdf.map(v => v / Z) };
-  }
-  function draw() {
-    const gap = +$('s-gap').value, sp = +$('s-spread').value;
-    $('s-gap-out').textContent = gap.toFixed(2); $('s-spread-out').textContent = sp.toFixed(2);
-    const NEG = beta(0.5 - gap / 2, sp), POS = beta(0.5 + gap / 2, sp);
-    const ymax = Math.min(12, Math.max(...NEG.pdf, ...POS.pdf)) * 1.05;
-    const step = Math.max(1, Math.round(G / 200));
-    const pts = d => xs.filter((_, i) => i % step === 0).map((x, j) => [x, Math.min(d.pdf[j * step], ymax)]);
-    $('s-dist').innerHTML = chartSVG({
-      w: 380, h: 360, ymin: 0, ymax, yticks: [], xlab: 'Sonar reading', ylab: 'How common',
-      series: [{ pts: pts(NEG), color: '#5fae3a' }, { pts: pts(POS), color: '#3a9ad6' }],
-      aria: 'Score distributions for turtles and tuna'
-    });
-    // ROC: threshold sweep from 1 down to 0
-    const roc = xs.map((_, i) => [1 - NEG.cdf[G - i], 1 - POS.cdf[G - i]]);
-    let area = 0; for (let i = 1; i < roc.length; i++) area += (roc[i][0] - roc[i - 1][0]) * (roc[i][1] + roc[i - 1][1]) / 2;
-    // lowest cost for 100 + 100 animals at $500 / $400
-    let best = Infinity;
-    for (let i = 0; i <= G; i++) best = Math.min(best, 500 * 100 * (1 - NEG.cdf[i]) + 400 * 100 * POS.cdf[i]);
-    best = Math.min(best, 400 * 100);
-    $('s-roc').innerHTML = chartSVG({
-      w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate',
-      lines: [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }],
-      series: [{ pts: roc.filter((_, i) => i % step === 0 || i === G), color: 'var(--m-sens)' }],
-      labels: [{ x: 0.55, y: 0.1, text: `AUC ${area.toFixed(2)}`, color: 'var(--ink)' }],
-      aria: 'ROC curve for the chosen separation'
-    });
-    $('s-stat').innerHTML = `AUC <b>${area.toFixed(2)}</b>. Lowest possible cost for 100 turtles and 100 tuna: <b>${money(Math.round(best / 100) * 100)}</b>.`;
-  }
-  ['s-gap', 's-spread'].forEach(id => $(id).addEventListener('input', draw));
-  draw();
+  const A = sweep(DATA.tuna, DATA.turtle), S = sweep(DATA.tuna, DATA.southTurtle);
+  const rocPts = rows => rows.map(r => [r.fpr, r.tpr]);
+  const prPts = rows => rows.slice(1).map(r => [r.tpr, r.prec]);
+  const rowAt = (rows, t) => { let r = rows[0]; rows.forEach(x => { if (x.s >= t) r = x; }); return r; };
 
-  // Sonar B at North Bank
-  const turtleB = [0.58, 0.50, 0.42, 0.36, 0.28, 0.20, 0.15, 0.10, 0.07, 0.04];
-  const A = sweep(DATA.tuna, DATA.turtle), B = sweep(DATA.tuna, turtleB);
-  $('b-roc').innerHTML = chartSVG({
+  function draw(t) {
+    document.getElementById('p4-lineup').innerHTML = lineupSVG(DATA.tuna, DATA.turtle, t, { label: 'North Bank animals' });
+    const r = rowAt(A, t);
+    document.getElementById('p4-roc').innerHTML = chartSVG({
+      w: 380, h: 360, xlab: 'False positive rate (turtles caught)', ylab: 'True positive rate (tuna caught)',
+      lines: [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }],
+      series: [{ pts: rocPts(A), color: 'var(--m-sens)' }], markers: [{ x: r.fpr, y: r.tpr }],
+      aria: 'ROC curve for North Bank'
+    });
+    document.getElementById('p4-pr').innerHTML = chartSVG({
+      w: 380, h: 360, xlab: 'Recall (tuna caught)', ylab: 'Precision (share of catch that is tuna)',
+      lines: [{ x1: 0, y1: 0.5, x2: 1, y2: 0.5, dash: '3 4', color: 'var(--border-strong)' }],
+      series: [{ pts: prPts(A), color: 'var(--m-prec)', width: 1.5, dots: true }],
+      markers: Number.isFinite(r.prec) ? [{ x: r.tpr, y: r.prec }] : [],
+      aria: 'Precision-recall curve for North Bank'
+    });
+    document.getElementById('p4-stat').innerHTML =
+      `In the net: <b>${r.tp}</b> tuna and <b>${r.fp}</b> ${r.fp === 1 ? 'turtle' : 'turtles'}. True positive rate ${pct(r.tpr)}, false positive rate ${pct(r.fpr)}, precision ${pct(r.prec)}.`;
+    document.querySelectorAll('#p4-table tbody tr').forEach((tr, i) => tr.classList.toggle('hl', A[i] === r));
+  }
+  // sweep table
+  document.getElementById('p4-table').innerHTML =
+    `<thead><tr><th>Lowest reading in the net</th><th>Animal added</th><th class="num">Tuna in net (TP)</th><th class="num">Turtles in net (FP)</th><th class="num">True positive rate</th><th class="num">False positive rate</th><th class="num">Precision</th></tr></thead><tbody>` +
+    A.map((r, i) => `<tr><td>${i ? r.s.toFixed(2) : 'Empty net'}</td><td>${i ? (r.tuna ? 'Tuna' : 'Turtle') : ''}</td><td class="num">${r.tp}</td><td class="num">${r.fp}</td><td class="num">${pct(r.tpr, 0)}</td><td class="num">${pct(r.fpr, 0)}</td><td class="num">${i ? pct(r.prec) : 'undefined'}</td></tr>`).join('') + '</tbody>';
+  const sl = document.getElementById('p4-t'), out = document.getElementById('p4-t-out');
+  sl.addEventListener('input', () => { out.textContent = (+sl.value).toFixed(2); draw(+sl.value); });
+  draw(+sl.value);
+
+  // pairs grid
+  const tu = DATA.tuna.slice().sort((a, b) => b - a), tt = DATA.turtle.slice().sort((a, b) => b - a);
+  let h = '<div class="pairs" role="img" aria-label="Grid of 100 tuna-turtle pairs; the tuna reads higher in 84">';
+  h += '<div class="h"></div>' + tt.map(s => `<div class="h">${s.toFixed(2)}</div>`).join('');
+  tu.forEach(a => { h += `<div class="h">${a.toFixed(2)}</div>` + tt.map(b => `<div class="${a > b ? 'w' : 'l'}"></div>`).join(''); });
+  document.getElementById('p4-pairs').innerHTML = h + '</div>';
+
+  // North vs South
+  document.getElementById('p4-roc2').innerHTML = chartSVG({
     w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate',
     lines: [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }],
-    series: [{ pts: A.map(r => [r.fpr, r.tpr]), color: 'var(--m-sens)' }, { pts: B.map(r => [r.fpr, r.tpr]), color: 'var(--m-spec)', dash: '7 4' }],
-    aria: 'ROC curves for the original sonar and Sonar B'
+    series: [{ pts: rocPts(A), color: 'var(--m-sens)', width: 5 }, { pts: rocPts(S), color: 'var(--m-prec)', width: 2, dash: '6 4' }],
+    labels: [{ x: 0.55, y: 0.12, text: 'AUC 0.84 at both locations' }],
+    aria: 'ROC curves for North Bank and South Shoals, identical'
   });
-  const grid = Array.from({ length: 201 }, (_, i) => i / 200);
-  const costPts = neg => grid.map(t => { const c = counts(DATA.tuna, neg, t); return [t, 500 * c.fp + 400 * c.fn]; });
-  $('b-cost').innerHTML = chartSVG({
-    w: 380, h: 360, ymin: 0, ymax: 5200, yticks: [0, 1000, 2000, 3000, 4000, 5000], fmtY: v => v ? '$' + v / 1000 + 'k' : '$0',
-    xlab: 'Threshold', ylab: 'Total cost',
-    series: [{ pts: costPts(DATA.turtle), color: 'var(--m-sens)' }, { pts: costPts(turtleB), color: 'var(--m-spec)', dash: '7 4' }],
-    markers: [{ x: 0.65, y: 2100, color: 'var(--m-sens)', r: 6 }, { x: 0.65, y: 1600, color: 'var(--m-spec)', r: 6 }],
-    aria: 'Total cost by threshold for both sonars'
+  document.getElementById('p4-pr2').innerHTML = chartSVG({
+    w: 380, h: 360, xlab: 'Recall', ylab: 'Precision',
+    lines: [{ x1: 0, y1: 0.5, x2: 1, y2: 0.5, dash: '3 4', color: 'var(--m-sens)' }, { x1: 0, y1: 1 / 11, x2: 1, y2: 1 / 11, dash: '3 4', color: 'var(--m-prec)' }],
+    series: [{ pts: prPts(A), color: 'var(--m-sens)', width: 1.5, dots: true }, { pts: prPts(S), color: 'var(--m-prec)', width: 1.5, dots: true }],
+    aria: 'Precision-recall curves; South Shoals is lower'
   });
 })();
 </script>

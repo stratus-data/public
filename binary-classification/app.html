@@ -55,6 +55,12 @@ header h1 {
   margin: 0; font-size: 21px; font-weight: 400; color: var(--brand-indigo);
   font-family: "Libre Baskerville", Georgia, serif; font-style: italic;   /* brand title style */
 }
+header p a.tutorial-btn {
+  display: inline-block; margin-top: 8px; padding: 4px 12px;
+  font-size: 13px; font-weight: 500; color: var(--brand-indigo); text-decoration: none;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px;
+}
+header p a.tutorial-btn:hover { color: var(--brand-pink); border-color: var(--brand-pink); }
 header p { margin: 0; color: var(--muted); flex-basis: 100%; }
 
 /* ---------- Page grid ---------- */
@@ -251,7 +257,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
     <button type="button" data-mode="sim" class="active" aria-pressed="true">Simulation</button>
     <button type="button" data-mode="data" aria-pressed="false">Upload data</button>
   </div>
-  <p>Simulate class distributions or upload scored data. Then drag the threshold line, or click the score distribution or metrics chart to snap it.</p>
+  <p>Simulate class distributions or upload scored data. Drag the threshold line in the score distribution or metrics chart to see how the metrics change.<br>New to these metrics? <a class="tutorial-btn" href="tutorial/index.html">Take the tutorial</a></p>
 </header>
 
 <div class="page">

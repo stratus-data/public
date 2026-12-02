@@ -29,13 +29,13 @@ In both modes, drag the threshold line to see how the results change. The app sh
 
 Start at [tutorial/](tutorial/), which redirects to Part 1.
 
-1. [Classification errors](tutorial/part-1-errors.html)
-2. [Metrics and the confusion matrix](tutorial/part-2-metrics.html)
-3. [Scores, thresholds, and the snapshot](tutorial/part-3-thresholds.html)
-4. [Curves: ROC and precision-recall](tutorial/part-4-curves.html)
-5. [Choosing a threshold](tutorial/part-5-threshold.html)
-6. [Building a better classifier](tutorial/part-6-better-classifier.html)
-7. [Capstone: Guided lab](tutorial/capstone-lab.html)
+1. [Classification errors](tutorial/tutorial-part-1-errors.html)
+2. [Metrics and the confusion matrix](tutorial/tutorial-part-2-metrics.html)
+3. [Scores, thresholds, and the snapshot](tutorial/tutorial-part-3-thresholds.html)
+4. [Curves: ROC and precision-recall](tutorial/tutorial-part-4-curves.html)
+5. [Choosing a threshold](tutorial/tutorial-part-5-threshold.html)
+6. [Building a better classifier](tutorial/tutorial-part-6-better-classifier.html)
+7. [Capstone: Guided lab](tutorial/tutorial-capstone-lab.html)
 
 Each part links to the app. Parts 1 to 5 and the capstone lab offer downloadable CSV files that load into the app.
 

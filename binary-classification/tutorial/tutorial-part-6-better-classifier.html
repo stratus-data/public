@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Part 5: Choosing a threshold | Binary Classification Metrics</title>
+<title>Part 6: Building a better classifier | Binary Classification Metrics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,400;0,600;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -160,118 +160,138 @@ table.sweep tr.hl td{background:var(--surface);font-weight:600}
 </style>
 </head>
 <body>
-<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li class="current"><a href="part-5-threshold.html" aria-current="page">Part 5: Choosing a threshold</a></li><li><a href="part-6-better-classifier.html">Part 6: Building a better classifier</a></li><li><a href="capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
+<nav class="series" aria-label="Series"><div class="series-inner"><p class="series-title">Binary Classification Metrics</p><ol><li><a href="tutorial-part-1-errors.html">Part 1: Classification Errors</a></li><li><a href="tutorial-part-2-metrics.html">Part 2: Metrics and the confusion matrix</a></li><li><a href="tutorial-part-3-thresholds.html">Part 3: Scores, thresholds, and the snapshot</a></li><li><a href="tutorial-part-4-curves.html">Part 4: Curves: ROC and precision-recall</a></li><li><a href="tutorial-part-5-threshold.html">Part 5: Choosing a threshold</a></li><li class="current"><a href="tutorial-part-6-better-classifier.html" aria-current="page">Part 6: Building a better classifier</a></li><li><a href="tutorial-capstone-lab.html">Capstone: Guided lab</a></li></ol></div></nav>
 <main>
-<p class="kicker">Part 5 of 6, plus a capstone lab</p>
-<h1>Choosing a threshold</h1>
-<p class="lede">The curves in Part 4 show the results we can get with different net sizes. But how do we decide which net size to use? In this part, we’ll estimate the cost of each kind of mistake, calculate the total cost at each threshold, and choose the threshold with the lowest cost.</p>
+<p class="kicker">Part 6 of 6, plus a capstone lab</p>
+<h1>Building a better classifier</h1>
+<p class="lede">So far, we’ve focused on choosing the best threshold for a given model. But what if we improve the model itself? In this part, we’ll see how a better sonar changes the ROC curve, how to estimate its value, and how to turn its readings into meaningful probabilities.</p>
 
-<h2>Put a price on each error</h2>
-<p>In Part 1, we saw that catching a turtle and missing a tuna have different consequences. Suppose we estimate a dollar cost for each mistake at North Bank:</p>
+<h2>Moving along the curve versus moving the curve</h2>
+<p>When we change the net size, we move along the ROC curve. A larger net may catch more tuna, but it may also catch more turtles. A smaller net may leave more turtles out, but it may also miss more tuna. We are choosing between the results the sonar makes possible. The curve itself does not change.</p>
+<p>If we improve the sonar, we can change the curve itself. In the ideal case, the curve moves toward the top-left corner, letting us catch more tuna for the same fraction of turtles caught. That gives us more options, including the possibility of reducing both kinds of error at once.</p>
+
+<h2>Separation</h2>
+<p>A sonar can more easily tell tuna from turtles when their readings fall into different ranges. The less the two score distributions overlap, the easier it is to choose a threshold that separates them. Two things affect this overlap:</p>
 <ul class="tight">
-<li><strong>Missing a tuna (a false negative) costs $400.</strong> This is the income we could have earned from that tuna.</li>
-<li><strong>Catching a turtle (a false positive) costs $500.</strong> This is an estimate of the cost of releasing it safely, including the time involved and the risk of fines.</li>
+<li><strong>The distance between the peaks.</strong> If most tuna have high readings and most turtles have low readings, it is easier to tell them apart.</li>
+<li><strong>The spread of each group.</strong> Even when the peaks are far apart, the readings can be spread out over a wide range. The two groups may still overlap in the middle.</li>
 </ul>
-<p>For this example, we assign no cost to correct predictions. We want to measure how much we lose because of mistakes, compared with a perfect catch.</p>
-
-<h2>Add up the cost of a cast</h2>
-<p>To calculate the total cost, multiply the number of each type of mistake by its cost, then add the two amounts:</p>
-<div class="formula">Total cost = $500 × <span class="sw fp"></span> FP + $400 × <span class="sw fn"></span> FN</div>
-<p>At a threshold of 0.50, we catch 2 turtles and miss 3 tuna. Our total cost is $500 × 2 + $400 × 3 = <strong>$2,200</strong>. For comparison, consider two simple alternatives:</p>
-<ul class="tight">
-<li><strong>Never cast the net:</strong> 10 missed tuna, $4,000.</li>
-<li><strong>Catch everything:</strong> 10 turtles in the net, $5,000.</li>
-</ul>
-
-<h2>Find the lowest cost</h2>
-<p>Each threshold gives us a different number of false positives and false negatives, and therefore a different total cost. The chart below shows those costs for every threshold. Change the two error costs, the fishing location and the threshold to see how the best choice changes.</p>
+<p>Use the sliders to change the distance between the peaks and the spread of the readings. Watch how those changes affect the ROC curve and the lowest possible cost.</p>
 <figure class="wide">
-  <div class="panel">
-    <div class="controls-grid">
-      <div class="control"><label for="c-fp">Turtle in the net</label><input id="c-fp" type="range" min="0" max="2000" step="50" value="500"><output id="c-fp-out">$500</output></div>
-      <div class="control"><label for="c-fn">Missed tuna</label><input id="c-fn" type="range" min="0" max="2000" step="50" value="400"><output id="c-fn-out">$400</output></div>
-    </div>
-    <div class="control"><label>Location</label>
-      <span class="seg" role="group" aria-label="Location"><button type="button" data-loc="north" aria-pressed="true">North Bank</button><button type="button" data-loc="south" aria-pressed="false">South Shoals</button></span>
-    </div>
-    <div class="control"><label for="c-t">Threshold</label><input id="c-t" type="range" min="0" max="1" step="0.01" value="0.5"><output id="c-t-out">0.50</output><button type="button" class="act" id="c-best">Go to lowest cost</button></div>
+  <div class="panel controls-grid">
+    <div class="control"><label for="s-gap">Distance between peaks</label><input id="s-gap" type="range" min="0" max="0.9" step="0.05" value="0.5"><output id="s-gap-out">0.50</output></div>
+    <div class="control"><label for="s-spread">Spread</label><input id="s-spread" type="range" min="0.1" max="1" step="0.05" value="0.5"><output id="s-spread-out">0.50</output></div>
   </div>
-  <div class="svgbox" id="c-lineup"></div>
   <div class="pair">
-    <div><h4>Total cost by threshold</h4><div class="svgbox" id="c-cost"></div></div>
-    <div><h4>ROC curve with the lowest-cost line</h4><div class="svgbox" id="c-roc"></div></div>
+    <div><h4>Score distributions</h4><div class="svgbox" id="s-dist"></div></div>
+    <div><h4>ROC curve</h4><div class="svgbox" id="s-roc"></div></div>
   </div>
-  <p class="stat" id="c-stat"></p>
-  <figcaption>The large dot shows the cost at your current threshold. The green dot marks a threshold with the lowest possible cost. The dashed line on the ROC chart gives another way to find the lowest-cost point, explained below.</figcaption>
+  <p class="stat" id="s-stat"></p>
+  <figcaption>Score distributions for 100 turtles (green) and 100 tuna (blue), using the companion app’s default settings. The minimum cost is calculated using the Part 5 prices: $500 for catching a turtle and $400 for missing a tuna.</figcaption>
 </figure>
-<p>At North Bank, with the starting prices, the lowest total cost is <strong>$2,100</strong>. We get that result by catching animals with readings of <strong>0.65</strong> or higher. We catch 6 tuna and 1 turtle, and miss 4 tuna.</p>
-
-<h3>Same prices, new location</h3>
-<p>Switch to South Shoals. We still pay the same amount for each mistake, but there are ten times as many turtles at each reading. A larger net can now be much more expensive. The lowest cost is <strong>$2,400</strong>, at a threshold of <strong>0.80</strong>. That smaller net catches 4 tuna and no turtles.</p>
-<p>Notice that we didn’t change the sonar or the cost of either mistake, yet the best threshold changed. If only prevalence falls, the cost of catching turtles becomes more important relative to the cost of missing tuna. That can make a higher threshold the better choice.</p>
-
-<h3>Only the ratio matters</h3>
-<p>Try doubling both prices. Every total cost doubles, but the threshold with the lowest cost stays the same. What matters when choosing the threshold is the relative cost of the two mistakes. Here, catching a turtle costs 1.25 times as much as missing a tuna.</p>
-
-<h2>The lowest-cost line on the ROC curve</h2>
-<p>The ROC curve gives us another way to find the best threshold. Imagine drawing a line through all the points that would have the same total cost. Each possible cost has its own line, and all these lines have the same slope (steepness):</p>
-<div class="formula">slope = <span class="frac"><span>turtle price × number of turtles</span><span>tuna price × number of tuna</span></span></div>
-<p>Imagine placing a line with this slope above the ROC curve, then sliding it downward until it first touches the curve. The point where it touches gives us a threshold with the lowest total cost.</p>
 <ul class="tight">
-<li>At North Bank, the slope is (500 × 10) / (400 × 10) = 1.25. The line touches the curve at the point that corresponds to a threshold of 0.65.</li>
-<li>At South Shoals, the slope is (500 × 100) / (400 × 10) = 12.5. The line is much steeper. It touches the curve farther to the left and lower down, at a threshold of 0.80.</li>
+<li>When the peaks are far apart and the spreads are small, the curve moves toward the top-left corner, and AUC gets closer to 1.</li>
+<li>When the two peaks overlap in this simulation, the distributions are identical. The ROC curve follows the diagonal, and AUC is 0.5. The sonar is no more useful than casting the net at random.</li>
+<li>In this simulation, improving separation raises the AUC and lowers the minimum cost. A better model can make it possible to find a threshold with fewer costly mistakes.</li>
 </ul>
-<p>A steep line means catching turtles is costly, either because each mistake costs more or because turtles are more common. This favors a smaller net. A flatter line means missing tuna is relatively more costly, so it favors a larger net.</p>
 
-<h2>Other ways to choose</h2>
-<p>In some situations, it is difficult to assign dollar values to mistakes. We can choose a threshold using a clear goal or practical limit instead:</p>
+<h2>An upgraded sonar at North Bank</h2>
+<p>Imagine the fisherman buys an upgraded sonar, Sonar B, and returns to North Bank. The tuna have the same readings as before, but two turtles that used to get high readings now score lower: 0.75 becomes 0.58, and 0.60 becomes 0.50.</p>
+<figure class="wide">
+  <div class="pair">
+    <div><h4>ROC curves</h4><div class="svgbox" id="b-roc"></div></div>
+    <div><h4>Total cost by threshold</h4><div class="svgbox" id="b-cost"></div></div>
+  </div>
+  <div class="legend">
+    <span><span class="sw line" style="background:var(--m-sens)"></span>Original sonar (AUC 0.84)</span>
+    <span><span class="sw line" style="background:var(--m-spec)"></span>Sonar B (AUC 0.88)</span>
+  </div>
+  <figcaption>Results at North Bank using each sonar and the same prices from Part 5. Sonar B’s ROC curve is never below the original sonar’s curve. Its lowest possible cost is $500 less.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th class="num">Original sonar</th><th class="num">Sonar B</th></tr></thead>
+<tbody>
+<tr><td>AUC</td><td class="num">0.84</td><td class="num">0.88</td></tr>
+<tr><td>Best threshold</td><td class="num">0.65</td><td class="num">0.65</td></tr>
+<tr><td>Catch at the best threshold</td><td class="num">6 tuna, 1 turtle</td><td class="num">6 tuna, 0 turtles</td></tr>
+<tr><td>Lowest total cost</td><td class="num">$2,100</td><td class="num">$1,600</td></tr>
+</tbody></table></div>
+<p>In this example, the best catch with Sonar B costs $500 less than the best catch with the original sonar. This gives us a way to estimate the value of an improved model. Compare the lowest cost you can achieve with each model using the population and error costs that matter in practice.</p>
+
+<h2>Where better separation comes from</h2>
+<p>A model needs useful information to distinguish one class from another. Here are three ways to help it do that:</p>
 <ul class="tight">
-<li><strong>A target:</strong> “Catch at least 90% of the tuna.” At North Bank, the smallest net that meets this target catches readings of 0.35 or higher: 9 tuna and 4 turtles.</li>
-<li><strong>A limit:</strong> “Catch no more than 1 out of every 10 turtles.” The largest net that meets this limit catches readings of 0.65 or higher: 6 tuna and 1 turtle.</li>
-<li><strong>A capacity constraint:</strong> “We only have room for 8 animals on the boat.” Catch the 8 animals with the highest readings, down to 0.60: 6 tuna and 2 turtles.</li>
+<li><strong>Better information.</strong> Suppose a sonar could also measure an animal’s swimming speed and body shape. These measurements might help it tell tuna from turtles more accurately. In machine learning, the information a model uses to make predictions is called its <strong>features</strong>. Adding useful features can make a big difference.</li>
+<li><strong>More and better examples.</strong> A model learns from labeled examples, where we know both the readings and what the animal actually is. The more useful and correctly labeled examples it has, the better its chance of learning patterns that work on new animals.</li>
+<li><strong>A better learning method.</strong> Different methods learn patterns in different ways. Some can find more complex relationships between features. A more advanced method may help, especially when we already have useful information and good examples to learn from.</li>
 </ul>
-<p>Targets and limits are common in medicine and safety, where it may be especially important to keep one type of mistake below a certain rate. Capacity constraints are common when there is a limit to how many cases a team can review each day, such as alerts for possible fraud.</p>
 
-<h2>When the score is a probability</h2>
-<p>A score sometimes represents a probability. If, among animals that receive a score of 0.7, about 70% really are tuna, the score is well <strong>calibrated</strong> at that value. When scores are calibrated probabilities, we can calculate the best threshold directly from the two error costs:</p>
-<div class="formula">best threshold = <span class="frac"><span>turtle price</span><span>turtle price + tuna price</span></span> = <span class="frac"><span>500</span><span>900</span></span> ≈ 0.56</div>
-<p>Catch an animal when the expected loss from missing it (the chance it is a tuna times $400) is greater than the expected loss from catching it (the chance it is a turtle times $500, using our example prices). The formula comes from this comparison; Appendix B shows the math. It works when the probabilities are calibrated for the location where we fish. Our North Bank sonar is good at ranking the animals, but we cannot treat its readings as calibrated probabilities, so we use the cost curve instead. In Part 6, we’ll learn how to check calibration and improve it.</p>
+<h3>Test on fresh animals</h3>
+<p>A model can become very good at recognizing the exact examples it learned from without doing as well on new examples. This is called <strong>overfitting</strong>. To see how well a model is likely to work in practice, set aside labeled examples that it does not see during training or tuning. This group is called a <strong>test set</strong>. Once the model and threshold have been chosen, use the test set to measure the ROC curve, AUC and costs on unseen examples.</p>
 
-<h2>When prices are uncertain</h2>
-<p>In real life, error costs are often estimates. Fines for catching a turtle can change, and the market price of tuna can go up or down. Try a range of possible costs to see whether the best threshold changes. For example, at North Bank, a threshold of 0.65 remains optimal for turtle costs from $450 to $750 if a missed tuna costs $400. The more uncertainty a choice can withstand, the less dependent it is on getting the exact price right.</p>
+<h2>Ranking and calibration</h2>
+<p>There are two different questions we can ask about the quality of a model’s scores:</p>
+<ul class="tight">
+<li><strong>Ranking:</strong> Does the sonar tend to give tuna higher readings than turtles? The ROC curve and AUC measure how well it does this.</li>
+<li><strong>Calibration:</strong> Can we interpret the reading as a probability? For example, among animals with a score near 0.7, are about 70% actually tuna?</li>
+</ul>
+<p>In Part 5, we saw that calibrated probabilities let us choose a threshold directly from the two error costs. To check calibration, group animals into ranges of similar readings. For each group, compare the average reading with the fraction of animals that really are tuna.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Readings</th><th class="num">Animals</th><th class="num">Average reading</th><th class="num">Share that are tuna</th></tr></thead>
+<tbody>
+<tr><td>0.00 to 0.19</td><td class="num">4</td><td class="num">0.11</td><td class="num">0%</td></tr>
+<tr><td>0.20 to 0.39</td><td class="num">4</td><td class="num">0.28</td><td class="num">50%</td></tr>
+<tr><td>0.40 to 0.59</td><td class="num">4</td><td class="num">0.47</td><td class="num">50%</td></tr>
+<tr><td>0.60 to 0.79</td><td class="num">4</td><td class="num">0.68</td><td class="num">50%</td></tr>
+<tr><td>0.80 to 1.00</td><td class="num">4</td><td class="num">0.88</td><td class="num">100%</td></tr>
+</tbody></table></div>
+<p>At North Bank, the original sonar ranks the animals fairly well. But its scores do not appear to be calibrated: the group with an average reading of 0.28 and the group averaging 0.68 both contain 50% tuna. Each group has only four animals, so this is just an illustration. To assess calibration reliably, we need many more labeled examples.</p>
+<p>We can improve calibration by learning how to convert raw scores into probabilities using labeled examples. Two common methods are <strong>Platt scaling</strong>, which usually fits a smooth, rising S-shaped curve, and <strong>isotonic regression</strong>, which fits a staircase that never goes down. If the conversion preserves the order of every score, the ROC curve and AUC do not change; only the threshold values change. Isotonic regression can assign the same probability to different scores, so it may introduce ties and change the ROC curve and AUC.</p>
+<p>Calibration also depends on the population. Suppose our sonar is calibrated at North Bank, where half the animals are tuna. If we move to South Shoals, where only 1 in 11 animals is a tuna, those probabilities will be too high if the score distributions within each class remain the same. Appendix B shows how to adjust probabilities when only prevalence changes.</p>
+
+<h2>The whole picture</h2>
+<p>Throughout the series, we’ve changed four different things. Each one affects a different aspect of the results:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Setting</th><th>On the boat</th><th>In machine learning</th><th>What it shapes</th></tr></thead>
+<tbody>
+<tr><td>Population</td><td>The fishing location</td><td>Prevalence</td><td>Precision, NPV, accuracy and the precision-recall curve</td></tr>
+<tr><td>Model</td><td>The sonar</td><td>Score separation</td><td>The ROC curve and the AUC</td></tr>
+<tr><td>Threshold</td><td>The size of the net</td><td>Decision threshold</td><td>The point on each curve and the confusion matrix</td></tr>
+<tr><td>Costs</td><td>Price of a tuna, harm to a turtle</td><td>Error costs</td><td>Which point on the curve is best</td></tr>
+</tbody></table></div>
+<p>In the capstone lab, you’ll put these ideas together using the companion app, and then apply them to your own dataset.</p>
 
 <section class="try">
-<h2>Try it</h2>
+<h2>Try it in the app</h2>
 <ol>
-<li>In the explorer above, set the turtle price to $200. Predict whether the best net gets larger or smaller, then check.</li>
-<li>Set the turtle price back to $500 and switch to South Shoals. Lower the turtle price until the best net includes a turtle.</li>
-<li>In the companion app, load the North Bank data and drag the threshold to 0.65. Read the false positive and false negative counts and compute the total cost by hand.</li>
+<li>In <strong>Simulation</strong> mode, move the two <strong>Mode</strong> sliders farther apart. Watch the AUC rise. Then move the modes together until the AUC is close to 0.5.</li>
+<li>Keep the modes at 0.25 and 0.75 and lower both <strong>Spread</strong> sliders. Notice that the two distributions overlap less and the ROC curve moves toward the top-left corner.</li>
+<li>Give one class a small spread and the other a large spread. Compare the shape of the ROC curve with the shape when the two spreads are equal.</li>
 </ol>
-<p><button class="dl" data-download="north">Download North Bank data (CSV)</button><button class="dl" data-download="south">Download South Shoals data (CSV)</button></p>
 </section>
 
 <section class="appendix">
-<h2>Appendix A: expected cost and the lowest-cost line</h2>
-<p>Let <i class="math">c</i><sub>FP</sub> and <i class="math">c</i><sub>FN</sub> represent the costs of one false positive and one false negative. Let <i class="math">P</i> and <i class="math">N</i> represent the numbers of actual positives and negatives. At threshold <i class="math">t</i>, the total cost is</p>
-<span class="eq">Cost(<i>t</i>) = <i>c</i><sub>FP</sub> · FP(<i>t</i>) + <i>c</i><sub>FN</sub> · FN(<i>t</i>) = <i>c</i><sub>FP</sub> · <i>N</i> · FPR(<i>t</i>) + <i>c</i><sub>FN</sub> · <i>P</i> · [1 − TPR(<i>t</i>)]</span>
-<p>If we hold the total cost constant at <i class="math">C</i> and rearrange the equation to solve for TPR, we get a straight line on the ROC chart:</p>
-<span class="eq">TPR = (<i>c</i><sub>FP</sub><i>N</i> / <i>c</i><sub>FN</sub><i>P</i>) · FPR + (1 − <i>C</i> / <i>c</i><sub>FN</sub><i>P</i>)</span>
-<p>A lower cost corresponds to a higher intercept (where the line crosses the vertical axis). The best threshold therefore lies on the highest line of slope <i class="math">c</i><sub>FP</sub><i class="math">N</i> / <i class="math">c</i><sub>FN</sub><i class="math">P</i> that still touches the ROC curve. The slope depends on only two ratios: the relative error cost <i class="math">c</i><sub>FP</sub> / <i class="math">c</i><sub>FN</sub> and the class ratio <i class="math">N</i> / <i class="math">P</i>.</p>
-<p>When the slope is 1, the lowest-cost point is the point with the largest value of TPR − FPR. This happens when the two error costs and the class sizes are equal, or more generally when <i class="math">c</i><sub>FP</sub><i class="math">N</i> = <i class="math">c</i><sub>FN</sub><i class="math">P</i>. The difference TPR − FPR is called <strong>Youden’s J statistic</strong>. Maximizing it is one special case of minimizing error cost.</p>
+<h2>Appendix A: AUC and separation for normal distributions</h2>
+<p>Suppose the scores for each class follow a normal (bell-shaped) distribution, with the same standard deviation <i class="math">σ</i> (a measure of spread). Let the negative and positive means be <i class="math">μ</i><sub>N</sub> &lt; <i class="math">μ</i><sub>P</sub>. We measure their separation in standard deviations: <i class="math">d</i>′ = (<i class="math">μ</i><sub>P</sub> − <i class="math">μ</i><sub>N</sub>) / <i class="math">σ</i>. Then</p>
+<span class="eq">AUC = Φ(<i>d</i>′ / √2)</span>
+<p>Here Φ is the standard normal cumulative distribution function. If the means are one standard deviation apart (<i class="math">d</i>′ = 1), AUC ≈ 0.76. If they are two standard deviations apart (<i class="math">d</i>′ = 2), AUC ≈ 0.92. Increasing the distance between the means or reducing the spread increases <i class="math">d</i>′.</p>
+<p>The explorer above uses Beta distributions with the companion app’s settings: a mode <i class="math">w</i> and spread <i class="math">s</i> give <i class="math">k</i> = 2/<i class="math">s</i>, <i class="math">a</i> = <i class="math">w</i>(<i class="math">k</i> − 2) + 1 and <i class="math">b</i> = (1 − <i class="math">w</i>)(<i class="math">k</i> − 2) + 1, with the two modes placed symmetrically around 0.5.</p>
 
-<h2>Appendix B: the threshold for a calibrated probability</h2>
-<p>Suppose <i class="math">p</i> is the true probability that an animal is positive. If we catch it, we risk a false positive, with expected cost (1 − <i class="math">p</i>) · <i class="math">c</i><sub>FP</sub>. If we leave it, we risk a false negative, with expected cost <i class="math">p</i> · <i class="math">c</i><sub>FN</sub>. Catching it is the lower-cost choice when</p>
-<span class="eq"><i>p</i> · <i>c</i><sub>FN</sub> &gt; (1 − <i>p</i>) · <i>c</i><sub>FP</sub> &nbsp;⇔&nbsp; <i>p</i> &gt; <i>c</i><sub>FP</sub> / (<i>c</i><sub>FP</sub> + <i>c</i><sub>FN</sub>)</span>
-<p>The probability <i class="math">p</i> already reflects how common positives are in the population. So the formula must use probabilities that are calibrated for the location where we apply the threshold. Part 6 explains how to adjust probabilities when prevalence changes.</p>
+<h2>Appendix B: calibration methods and new locations</h2>
+<p><strong>Platt scaling</strong> fits <i class="math">p</i> = 1 / (1 + exp(−(<i class="math">a</i>·<i class="math">s</i> + <i class="math">b</i>))) to labeled examples, where <i class="math">s</i> is the raw score. <strong>Isotonic regression</strong> fits a step function that never decreases and best matches the labels. A strictly increasing conversion preserves the original ranking, so the ROC curve and AUC stay the same. Isotonic regression may create ties, which can change both.</p>
+<p>Suppose a probability <i class="math">p</i> is calibrated at prevalence <i class="math">π</i>, and the prevalence changes to <i class="math">π</i>′. If the score distribution within each class stays the same, we can adjust the probability by first adjusting its odds:</p>
+<span class="eq"><i>p</i>′ / (1 − <i>p</i>′) = [<i>p</i> / (1 − <i>p</i>)] × [<i>π</i>′ / (1 − <i>π</i>′)] / [<i>π</i> / (1 − <i>π</i>)]</span>
+<p>At North Bank, <i class="math">π</i> = 0.5. At South Shoals, <i class="math">π</i>′ = 1/11. Moving from North Bank to South Shoals multiplies the odds by 0.1. A calibrated probability of 0.8 has odds of 4 (four to one). Multiplying by 0.1 gives odds of 0.4, which corresponds to a new probability of about 0.29.</p>
 
 <h2>Further reading</h2>
 <ul class="tight">
-<li>Elkan, C. (2001). The foundations of cost-sensitive learning. <i>Proceedings of the 17th International Joint Conference on Artificial Intelligence</i>.</li>
-<li>Fawcett, T. (2006). An introduction to ROC analysis. <i>Pattern Recognition Letters</i>, 27(8), 861–874.</li>
+<li>Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In <i>Advances in Large Margin Classifiers</i>. MIT Press.</li>
+<li>Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. <i>Proceedings of the 22nd International Conference on Machine Learning</i>.</li>
+<li>Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: a simple procedure. <i>Neural Computation</i>, 14(1), 21–41.</li>
 </ul>
 </section>
 
-<div class="pager"><a href="part-4-curves.html">Previous: Curves: ROC and precision-recall</a><a href="part-6-better-classifier.html">Next: Building a better classifier</a></div>
+<div class="pager"><a href="tutorial-part-5-threshold.html">Previous: Choosing a threshold</a><a href="tutorial-capstone-lab.html">Next: Guided lab</a></div>
 <footer>Stratus Data learning series. Companion app: <a href="../app.html">Classification Metrics</a>.</footer>
 </main>
 <script>/* Canonical data: the same sonar readings are used in every part of the series. */
@@ -464,66 +484,62 @@ const money = v => '$' + Math.round(v).toLocaleString('en-US');
 document.body.insertAdjacentHTML('afterbegin', iconDefs());
 (function () {
   const $ = id => document.getElementById(id);
-  let loc = 'north';
-  const neg = () => (loc === 'south' ? DATA.southTurtle : DATA.turtle);
-  const cost = (t, cfp, cfn) => { const c = counts(DATA.tuna, neg(), t); return { c, v: cfp * c.fp + cfn * c.fn }; };
-  function bestT(cfp, cfn) {
-    // candidate thresholds: each distinct reading, plus "above everything"
-    const cands = [1.0].concat(Array.from(new Set(DATA.tuna.concat(DATA.turtle))).sort((a, b) => b - a));
-    let best = null;
-    cands.forEach(t => { const r = cost(t, cfp, cfn); if (!best || r.v < best.v - 1e-9) best = { t, ...r }; });
-    return best;
+  const G = 800, xs = Array.from({ length: G + 1 }, (_, i) => i / G);
+  function beta(w, s) {
+    const k = 2 / s, a = w * (k - 2) + 1, b = (1 - w) * (k - 2) + 1;
+    const raw = xs.map(x => (x === 0 && a < 1) || (x === 1 && b < 1) ? 0 : Math.pow(x, a - 1) * Math.pow(1 - x, b - 1));
+    const cdf = [0]; for (let i = 1; i <= G; i++) cdf.push(cdf[i - 1] + (raw[i] + raw[i - 1]) / 2);
+    const Z = cdf[G]; return { pdf: raw.map(v => v / Z * G), cdf: cdf.map(v => v / Z) };
   }
   function draw() {
-    const cfp = +$('c-fp').value, cfn = +$('c-fn').value, t = +$('c-t').value;
-    $('c-fp-out').textContent = money(cfp); $('c-fn-out').textContent = money(cfn); $('c-t-out').textContent = t.toFixed(2);
-    $('c-lineup').innerHTML = lineupSVG(DATA.tuna, DATA.turtle, t, { label: 'Animals ordered by sonar reading' });
-    const cur = cost(t, cfp, cfn), b = bestT(cfp, cfn);
-    // cost chart
-    const grid = Array.from({ length: 201 }, (_, i) => i / 200);
-    const pts = grid.map(x => [x, cost(x, cfp, cfn).v]);
-    const ymax = Math.max(1, ...pts.map(p => p[1])) * 1.05;
-    const step = niceStep(ymax / 4);
-    const yt = []; for (let v = 0; v <= ymax; v += step) yt.push(v);
-    $('c-cost').innerHTML = chartSVG({
-      w: 380, h: 360, ymin: 0, ymax, yticks: yt, fmtY: v => v === 0 ? '$0' : v >= 1000 ? '$' + (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : money(v),
-      xlab: 'Threshold', ylab: 'Total cost',
-      series: [{ pts, color: 'var(--m-acc)' }],
-      markers: [{ x: b.t > 0.99 ? 1 : b.t, y: b.v, color: 'var(--m-spec)', r: 8 }, { x: t, y: cur.v }],
-      aria: 'Total cost plotted against the threshold'
+    const gap = +$('s-gap').value, sp = +$('s-spread').value;
+    $('s-gap-out').textContent = gap.toFixed(2); $('s-spread-out').textContent = sp.toFixed(2);
+    const NEG = beta(0.5 - gap / 2, sp), POS = beta(0.5 + gap / 2, sp);
+    const ymax = Math.min(12, Math.max(...NEG.pdf, ...POS.pdf)) * 1.05;
+    const step = Math.max(1, Math.round(G / 200));
+    const pts = d => xs.filter((_, i) => i % step === 0).map((x, j) => [x, Math.min(d.pdf[j * step], ymax)]);
+    $('s-dist').innerHTML = chartSVG({
+      w: 380, h: 360, ymin: 0, ymax, yticks: [], xlab: 'Sonar reading', ylab: 'How common',
+      series: [{ pts: pts(NEG), color: '#5fae3a' }, { pts: pts(POS), color: '#3a9ad6' }],
+      aria: 'Score distributions for turtles and tuna'
     });
-    // ROC with lowest-cost line
-    const rows = sweep(DATA.tuna, neg()), P = DATA.tuna.length, N = neg().length;
-    const bm = metrics(b.c), cm = metrics(cur.c);
-    const lines = [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }];
-    if (cfn > 0) {
-      const m = cfp * N / (cfn * P), x0 = bm.fpr, y0 = bm.sens;
-      lines.push({ x1: x0 - 2, y1: y0 - 2 * m, x2: x0 + 2, y2: y0 + 2 * m, dash: '7 4', color: 'var(--m-spec)', width: 2 });
-    } else lines.push({ x1: bm.fpr, y1: -1, x2: bm.fpr, y2: 2, dash: '7 4', color: 'var(--m-spec)', width: 2 });
-    $('c-roc').innerHTML = chartSVG({
-      w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate', lines,
-      series: [{ pts: rows.map(r => [r.fpr, r.tpr]), color: 'var(--m-sens)' }],
-      markers: [{ x: bm.fpr, y: bm.sens, color: 'var(--m-spec)', r: 8 }, { x: cm.fpr, y: cm.sens }],
-      aria: 'ROC curve with the lowest-cost line'
+    // ROC: threshold sweep from 1 down to 0
+    const roc = xs.map((_, i) => [1 - NEG.cdf[G - i], 1 - POS.cdf[G - i]]);
+    let area = 0; for (let i = 1; i < roc.length; i++) area += (roc[i][0] - roc[i - 1][0]) * (roc[i][1] + roc[i - 1][1]) / 2;
+    // lowest cost for 100 + 100 animals at $500 / $400
+    let best = Infinity;
+    for (let i = 0; i <= G; i++) best = Math.min(best, 500 * 100 * (1 - NEG.cdf[i]) + 400 * 100 * POS.cdf[i]);
+    best = Math.min(best, 400 * 100);
+    $('s-roc').innerHTML = chartSVG({
+      w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate',
+      lines: [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }],
+      series: [{ pts: roc.filter((_, i) => i % step === 0 || i === G), color: 'var(--m-sens)' }],
+      labels: [{ x: 0.55, y: 0.1, text: `AUC ${area.toFixed(2)}`, color: 'var(--ink)' }],
+      aria: 'ROC curve for the chosen separation'
     });
-    const where = loc === 'south' ? ' At South Shoals, each turtle shown in the lineup stands for 10 turtles.' : '';
-    const bt = b.t > 0.99 ? 'an empty net (threshold above 0.95)' : `a threshold of <b>${b.t.toFixed(2)}</b>`;
-    $('c-stat').innerHTML =
-      `Current threshold ${t.toFixed(2)}: ${cur.c.fp} ${cur.c.fp === 1 ? 'turtle' : 'turtles'} in the net and ${cur.c.fn} tuna missed, for a total cost of <b>${money(cur.v)}</b>. ` +
-      `Lowest cost: <b>${money(b.v)}</b> with ${bt} (${b.c.tp} tuna and ${b.c.fp} ${b.c.fp === 1 ? 'turtle' : 'turtles'} in the net).${where}`;
-    $('c-best').onclick = () => { $('c-t').value = b.t > 0.99 ? 1 : b.t; draw(); };
+    $('s-stat').innerHTML = `AUC <b>${area.toFixed(2)}</b>. Lowest possible cost for 100 turtles and 100 tuna: <b>${money(Math.round(best / 100) * 100)}</b>.`;
   }
-  function niceStep(x) {
-    const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p;
-    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
-  }
-  ['c-fp', 'c-fn', 'c-t'].forEach(id => $(id).addEventListener('input', draw));
-  document.querySelectorAll('[data-loc]').forEach(btn => btn.addEventListener('click', () => {
-    loc = btn.dataset.loc;
-    document.querySelectorAll('[data-loc]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-    draw();
-  }));
+  ['s-gap', 's-spread'].forEach(id => $(id).addEventListener('input', draw));
   draw();
+
+  // Sonar B at North Bank
+  const turtleB = [0.58, 0.50, 0.42, 0.36, 0.28, 0.20, 0.15, 0.10, 0.07, 0.04];
+  const A = sweep(DATA.tuna, DATA.turtle), B = sweep(DATA.tuna, turtleB);
+  $('b-roc').innerHTML = chartSVG({
+    w: 380, h: 360, xlab: 'False positive rate', ylab: 'True positive rate',
+    lines: [{ x1: 0, y1: 0, x2: 1, y2: 1, dash: '3 4', color: 'var(--border-strong)' }],
+    series: [{ pts: A.map(r => [r.fpr, r.tpr]), color: 'var(--m-sens)' }, { pts: B.map(r => [r.fpr, r.tpr]), color: 'var(--m-spec)', dash: '7 4' }],
+    aria: 'ROC curves for the original sonar and Sonar B'
+  });
+  const grid = Array.from({ length: 201 }, (_, i) => i / 200);
+  const costPts = neg => grid.map(t => { const c = counts(DATA.tuna, neg, t); return [t, 500 * c.fp + 400 * c.fn]; });
+  $('b-cost').innerHTML = chartSVG({
+    w: 380, h: 360, ymin: 0, ymax: 5200, yticks: [0, 1000, 2000, 3000, 4000, 5000], fmtY: v => v ? '$' + v / 1000 + 'k' : '$0',
+    xlab: 'Threshold', ylab: 'Total cost',
+    series: [{ pts: costPts(DATA.turtle), color: 'var(--m-sens)' }, { pts: costPts(turtleB), color: 'var(--m-spec)', dash: '7 4' }],
+    markers: [{ x: 0.65, y: 2100, color: 'var(--m-sens)', r: 6 }, { x: 0.65, y: 1600, color: 'var(--m-spec)', r: 6 }],
+    aria: 'Total cost by threshold for both sonars'
+  });
 })();
 </script>
 </body>
