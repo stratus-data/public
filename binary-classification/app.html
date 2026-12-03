@@ -127,6 +127,17 @@ body.dragging-threshold { user-select: none; }
 #plot-metrics, #plot-pr { height: 400px; }   /* fixed and equal, so the two bottom charts line up */
 .metrics-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0 56px; font-size: 12px; color: var(--brand-indigo); }
 .metrics-legend:empty { display: none; }
+#plot-ratio { height: 400px; }
+.chart-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.chart-head h2 { margin: 0; }
+.chart-toggle { padding: 2px; }
+.chart-toggle button { padding: 3px 10px; font-size: 12px; }
+.metrics-view[hidden] { display: none !important; }
+.ratio-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ratio-foot .metrics-legend { margin-top: 8px; }
+.ratio-window { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.ratio-window input[type=number] { width: 72px; padding: 2px 6px; }
+.ratio-window[hidden] { display: none; }
 .metrics-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .metrics-legend svg { flex: none; }
 .dropdown-toggle {
@@ -247,6 +258,13 @@ body.dragging-threshold { user-select: none; }
 .status.ok .file { font-weight: 600; word-break: break-all; }
 .status.error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 6px; padding: 8px 10px; }
 .status ul { margin: 6px 0 0; padding-left: 18px; }
+.status .status.error { margin-top: 10px; }
+.status.warning { color: #93370d; background: #fffaeb; border: 1px solid #fedf89; border-radius: 6px; padding: 8px 10px; margin-top: 10px; }
+.status.warning p { margin: 4px 0 0; }
+.column-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.column-picker label { display: block; font-weight: 500; margin-bottom: 4px; }
+.column-picker select { width: 100%; }
+.column-picker option:disabled { color: #a0a6b0; }
 .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .summary div { background: var(--bg); border-radius: 6px; padding: 6px 8px; text-align: center; }
 .summary b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -310,6 +328,23 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
 .matrix-foot .check { margin: 0; font-size: 12px; align-items: center; }
 .matrix-foot .check input { margin: 0; }
 
+/* ---------- Fold panels ---------- */
+.fold-head { display: flex; align-items: center; }
+.fold-btn {
+  margin-left: auto; flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 6px; cursor: pointer; padding: 0;
+}
+.fold-btn:hover { background: var(--bg); }
+.fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-btn .chev { width: 8px; height: 8px; border-right: 2px solid var(--brand-blue); border-bottom: 2px solid var(--brand-blue); transform: rotate(-135deg); margin-top: 4px; transition: transform .15s; }
+.fold-btn[aria-expanded=false] .chev { transform: rotate(45deg); margin-top: -4px; }
+.fold-btn:hover .chev { border-color: var(--brand-pink); }
+.tabs .fold-btn { align-self: center; padding: 0; margin: 0 0 0 auto; border: 0; }
+.inputs-card.folded #sim-card > :not(h2), .inputs-card.folded #data-card > :not(h2) { display: none; }
+.inputs-card.folded h2 { margin-bottom: 0; }
+.controls.folded .tab-panel { display: none; }
+.controls.folded .tabs { border-bottom-color: transparent; }
+
 /* ---------- Fit to the window on large screens: no page scroll ---------- */
 @media (min-width: 1100px) and (min-height: 680px) {
   body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
@@ -329,9 +364,13 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
   #strategy-card > #plot-cost { height: 180px; }
   .main { min-height: 0; height: 100%; }
   .plots { height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .metrics-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .chart-head { flex: none; }
   .plots .card { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; }
-  .plots .plot, #plot-metrics, #plot-pr { flex: 1; min-height: 0; height: auto; }
+  .plots .plot, #plot-metrics, #plot-pr, #plot-ratio { flex: 1; min-height: 0; height: auto; }
   .metrics-legend { flex: none; margin-top: 4px; }
+  .ratio-foot { flex: none; }
+  .ratio-foot .metrics-legend, .ratio-window { margin-top: 4px; }
   header p a.tutorial-btn { margin-top: 4px; padding: 2px 10px; }
   .empty-state { height: 100%; display: flex; flex-direction: column; justify-content: center; }
 }
@@ -375,9 +414,9 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       </div>
     </section>
 
-    <section class="card inputs-card">
+    <section class="card inputs-card" id="inputs-card">
         <div id="sim-card">
-          <h2>Distributions</h2><div class="class-cols">
+          <h2 class="fold-head">Distributions<button type="button" class="fold-btn" data-fold="inputs-card" aria-expanded="true" aria-label="Collapse Distributions" title="Collapse Distributions"><span class="chev"></span></button></h2><div class="class-cols">
         <div>
 
       <p class="group-title"><span class="swatch" style="background:var(--tn)"></span>Negative class</p>
@@ -417,7 +456,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       </div>
         </div>
         <div id="data-card" hidden>
-          <h2>Data</h2>
+          <h2 class="fold-head">Data<button type="button" class="fold-btn" data-fold="inputs-card" aria-expanded="true" aria-label="Collapse Data" title="Collapse Data"><span class="chev"></span></button></h2>
       <label class="dropzone" id="dropzone">
         <input id="csv-file" type="file" accept=".csv,text/csv,text/plain" hidden>
         <strong>Choose a CSV file</strong> or drag it here
@@ -437,7 +476,8 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       <details class="format">
         <summary>File format</summary>
         <ul>
-          <li>Exactly two columns, in any order. Any column names work.</li>
+          <li>Two or more columns, in any order. Any column names work.</li>
+          <li>Pick the class column and the score column after upload. Columns that do not qualify appear greyed out.</li>
           <li>One score column: numbers only, with more than two distinct values.</li>
           <li>One class column: exactly two distinct values, such as <code>yes</code>/<code>no</code>, <code>1</code>/<code>0</code> or <code>churn</code>/<code>stay</code>.</li>
           <li>A header row is optional.</li>
@@ -450,10 +490,11 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         </div>
           </section>
 
-    <section class="card controls">
+    <section class="card controls" id="controls-card">
       <div class="tabs" role="tablist" aria-label="Controls">
         <button type="button" role="tab" id="tab-threshold" data-tab="threshold" aria-controls="panel-threshold" aria-selected="true">Threshold</button>
         <button type="button" role="tab" id="tab-metrics" data-tab="metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Plotted metrics</button>
+        <button type="button" class="fold-btn" data-fold="controls-card" aria-expanded="true" aria-label="Collapse Threshold and Plotted metrics" title="Collapse Threshold and Plotted metrics"><span class="chev"></span></button>
       </div>
       <div class="tab-panel" id="panel-threshold" role="tabpanel" aria-labelledby="tab-threshold">
         <div id="strategy-card">
@@ -513,7 +554,7 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
       Upload a CSV file with a numeric score column and a two-value class column to see results.
     </section>
 
-    <!-- 2 x 2 grid as in app.py: distribution | ROC, metrics | precision-recall -->
+    <!-- 2 x 2 grid as in app.py: distribution | ROC, metrics | precision-recall. The metrics card also holds the ratio chart. -->
     <div class="plots" id="plots">
       <section class="card">
         <h2>Score distribution</h2>
@@ -524,9 +565,26 @@ details.format code { background: var(--bg); padding: 1px 4px; border-radius: 4p
         <div id="plot-roc" class="plot"></div>
       </section>
       <section class="card">
-        <h2>Metrics by threshold</h2>
-        <div id="plot-metrics" class="plot"></div>
-        <div class="metrics-legend" id="metrics-legend"></div>
+        <div class="chart-head">
+          <h2 id="metrics-title">Metrics by threshold</h2>
+          <div class="mode-toggle chart-toggle" id="metrics-view" role="group" aria-label="Chart shown">
+            <button type="button" data-view="metrics" class="active" aria-pressed="true">Metrics</button>
+            <button type="button" data-view="ratio" aria-pressed="false">Positives per negative</button>
+          </div>
+        </div>
+        <div class="metrics-view" data-view="metrics">
+          <div id="plot-metrics" class="plot"></div>
+          <div class="metrics-legend" id="metrics-legend"></div>
+        </div>
+        <div class="metrics-view" data-view="ratio" hidden>
+          <div id="plot-ratio" class="plot" aria-label="Positives per negative by threshold"></div>
+          <div class="ratio-foot">
+            <div class="metrics-legend" id="ratio-legend"></div>
+            <label class="ratio-window" id="ratio-window-wrap" title="Rows in the sliding window that estimates the local ratio. Leave blank for the default.">
+              Local window <input type="number" id="ratio-window" min="4" step="2" placeholder="auto"> rows
+            </label>
+          </div>
+        </div>
       </section>
       <section class="card">
         <h2>Precision-recall curve</h2>
@@ -701,6 +759,49 @@ function compute() {
   const fdr = div(fp, add(fp, tp));
   const fomr = div(fn, add(fn, tn));
   curves = { tp, fp, fn, tn, precision, recall, specificity, npv, fpr, fnr, fdr, for: fomr, f1, accuracy, mcc, auc };
+  computeRatios();
+}
+
+/* ================================================================
+   Positives per negative, walking down the list from the top score
+   ================================================================ */
+// Running ratio: TP / FP for every row at or above the threshold.
+// Local ratio r(s): positives per negative among rows near the threshold.
+//   Simulation: exact, P·f+(s) / (N·f-(s)).
+//   Data: a sliding window of rows centered on the threshold in rank order.
+const ratioWindowInput = document.getElementById('ratio-window');
+const autoWindow = n => Math.max(10, Math.min(n, 2 * Math.round(Math.sqrt(n) / 2)));
+function ratioWindow(n) {
+  const v = ratioWindowInput.valueAsNumber;
+  return isFinite(v) && v >= 2 ? Math.min(n, Math.round(v)) : autoWindow(n);
+}
+function computeRatios() {
+  const run = curves.tp.map((t, i) => (curves.fp[i] ? t / curves.fp[i] : t ? Infinity : NaN));
+  let local, win = null;
+  if (state.mode === 'sim') {
+    const { sp, wp, kp, sn, wn, kn } = state;
+    local = X.map(x => {
+      const a = sp * pdf(x, wp, kp), b = sn * pdf(x, wn, kn);
+      return b > 0 ? a / b : a > 0 ? Infinity : NaN;
+    });
+  } else {
+    // All rows sorted by score, with a running count of positives
+    const rows = dataset.pos.map(v => [v, 1]).concat(dataset.neg.map(v => [v, 0])).sort((a, b) => a[0] - b[0]);
+    const n = rows.length, k = ratioWindow(n), cum = [0];
+    rows.forEach(r => cum.push(cum[cum.length - 1] + r[1]));
+    const scores = rows.map(r => r[0]), lo = scores[0], hi = scores[n - 1];
+    win = k;
+    local = X.map(x => {
+      if (x < lo || x > hi) return NaN;
+      const j = countBelow(scores, x);
+      const start = Math.max(0, Math.min(n - k, j - Math.floor(k / 2)));
+      const pos = cum[start + k] - cum[start], neg = k - pos;
+      return neg ? pos / neg : Infinity;
+    });
+  }
+  curves.ratioRun = run;
+  curves.ratioLocal = local;
+  curves.ratioWindow = win;
 }
 
 /* ================================================================
@@ -797,6 +898,26 @@ function niceTicks(lo, hi, n) {
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
   return { ticks: out, step };
 }
+// Ticks for a log10 axis. Values are exponents. Adds 2x and 5x ticks when few decades show.
+function logTicks(lo, hi, n) {
+  const out = [], d0 = Math.floor(lo), d1 = Math.ceil(hi), span = hi - lo;
+  n = Math.max(3, n);
+  const mult = span * 3 <= n * 2 ? [1, 2, 5] : [1];
+  const every = Math.max(1, Math.ceil(span / n));
+  for (let d = d0; d <= d1; d++) {
+    if ((d - d0) % every) continue;
+    mult.forEach(k => { const v = d + Math.log10(k); if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push(v); });
+  }
+  return { ticks: out, step: 1 };
+}
+// Ratio labels: 0.05, 0.5, 2, 20, 1.5k
+function fmtRatio(v) {
+  if (v === Infinity) return '∞';
+  if (!isFinite(v)) return 'n/a';
+  if (v >= 1000) return (+(v / 1000).toPrecision(3)) + 'k';
+  if (v >= 10) return (+v.toPrecision(3)).toString();
+  return (+v.toPrecision(2)).toString();
+}
 function fmtTick(v, step) {
   const d = step >= 1 ? 0 : Math.ceil(-Math.log10(step) - 1e-9);
   return (+v.toFixed(d)).toString();
@@ -841,14 +962,16 @@ function drawChart(el, s) {
   let g = `<defs><clipPath id="${clip}"><rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}"/></clipPath></defs>`;
 
   // Grid and tick labels
-  const xt = niceTicks(x0, x1, Math.round(pw / 90)), yt = niceTicks(y0, y1, Math.round(ph / 60));
+  const xt = niceTicks(x0, x1, Math.round(pw / 90));
+  const yt = s.yLog ? logTicks(y0, y1, Math.round(ph / 28)) : niceTicks(y0, y1, Math.round(ph / 60));
+  const yLabel = v => (s.yLog ? fmtRatio(Math.pow(10, v)) : fmtTick(v, yt.step));
   g += `<g stroke="${GRID}" stroke-width="1">`;
   xt.ticks.forEach(v => { g += `<line x1="${sx(v).toFixed(1)}" x2="${sx(v).toFixed(1)}" y1="${m.t}" y2="${bottom}"/>`; });
   yt.ticks.forEach(v => { g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${sy(v).toFixed(1)}" y2="${sy(v).toFixed(1)}"/>`; });
   g += '</g>';
   g += `<g fill="${INK}" font-size="12">`;
   xt.ticks.forEach(v => { g += `<text x="${sx(v).toFixed(1)}" y="${bottom + 16}" text-anchor="middle">${fmtTick(v, xt.step)}</text>`; });
-  yt.ticks.forEach(v => { g += `<text x="${m.l - 8}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${fmtTick(v, yt.step)}</text>`; });
+  yt.ticks.forEach(v => { g += `<text x="${m.l - 8}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${yLabel(v)}</text>`; });
   if (s.y2Range) {
     const zt = niceTicks(z0, z1, Math.round(ph / 60));
     zt.ticks.forEach(v => { g += `<text x="${m.l + pw + 8}" y="${(sy2(v) + 4).toFixed(1)}" text-anchor="start">${fmtTick(v, zt.step)}</text>`; });
@@ -864,6 +987,10 @@ function drawChart(el, s) {
     const f = r.axis === 'y2' ? sy2 : sy, d = linePath(r.x, r.y, sx, f, r.step);
     if (r.fill && d) g += `<path d="${d}V${f(0).toFixed(1)}H${sx(r.x[0]).toFixed(1)}Z" fill="${r.color}" fill-opacity="0.5" stroke="none"/>`;
     g += `<path d="${d}" stroke="${r.color}" stroke-width="${r.width || 2}"${r.dash ? ` stroke-dasharray="${r.dash}"` : ''}/>`;
+  });
+  (s.hlines || []).forEach(h => {
+    const hy = sy(h.y).toFixed(1);
+    g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${hy}" y2="${hy}" stroke="${h.color}" stroke-width="1.5" stroke-dasharray="${h.dash || '5 4'}"/>`;
   });
   (s.guides || []).forEach(gd => {
     const gx = sx(gd.x).toFixed(1);
@@ -883,6 +1010,12 @@ function drawChart(el, s) {
     g += `<rect x="${lx.toFixed(1)}" y="${m.t + 1}" width="${w.toFixed(1)}" height="18" fill="#fff" fill-opacity="0.85"/>` +
          `<text x="${(lx + w / 2).toFixed(1)}" y="${m.t + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="${BRAND}">${label}</text>`;
   }
+  // Reference line labels sit at the left end, just above the line
+  (s.hlines || []).forEach(h => {
+    if (!h.label || h.y < y0 || h.y > y1) return;
+    g += `<text x="${m.l + 6}" y="${(sy(h.y) - 5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="600" ` +
+         `fill="${h.color}" stroke="#fff" stroke-width="3" paint-order="stroke">${h.label}</text>`;
+  });
   // Guide labels sit at the bottom of the plot, beside the line
   (s.guides || []).forEach(gd => {
     if (!gd.label) return;
@@ -1084,6 +1217,48 @@ function drawCurves() {
   drawCurve('plot-pr', curves.recall, curves.precision, 'Recall (Sensitivity)', 'Precision', {});
 }
 
+const RATIO_LOCAL = '#e24072', RATIO_RUN = BRAND, RATIO_EVEN = '#9aa1ad';
+const log10OrNaN = v => (v > 0 ? Math.log10(v) : v === 0 ? -Infinity : NaN);
+// Cost reference: the local ratio where the next row costs as much to flag as to miss
+function costRatioLine() {
+  if (strategySelect.value !== 'cost') return null;
+  const c = costs();
+  return c.cfn > 0 && c.cfp > 0 ? c.cfp / c.cfn : null;
+}
+function drawRatioChart() {
+  const el = document.getElementById('plot-ratio');
+  const local = curves.ratioLocal.map(log10OrNaN), run = curves.ratioRun.map(log10OrNaN);
+  const vals = local.concat(run).filter(isFinite);
+  const cr = costRatioLine();
+  if (cr) vals.push(Math.log10(cr));
+  vals.push(0);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(0.1, (hi - lo) * 0.05);
+  lo -= pad; hi += pad;
+  const hlines = [{ y: 0, color: RATIO_EVEN, label: '1 : 1', dash: '2 3' }];
+  if (cr) hlines.push({ y: Math.log10(cr), color: SUGGEST, label: `FP cost / FN cost = ${fmtRatio(cr)}` });
+  drawChart(el, {
+    margin: { l: 56, r: 16, t: 8, b: 44 }, xRange: [domain.lo, domain.hi], yRange: [lo, hi], yLog: true,
+    xTitle: domain.lo === 0 && domain.hi === 1 ? 'Probability score' : 'Score', yTitle: 'Positives per negative',
+    series: [
+      { x: X, y: run, color: RATIO_RUN, width: 2, dash: '6 4' },
+      { x: X, y: local, color: RATIO_LOCAL, width: 2, step: state.mode === 'data' },
+    ],
+    hlines, threshold: { x: X[state.idx], label: fmtT(X[state.idx]) }, guides: suggestionGuides(),
+  });
+  const line = (color, dash) => `<svg width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="5 3"' : ''}/></svg>`;
+  const w = curves.ratioWindow;
+  document.getElementById('ratio-legend').innerHTML =
+    `<span>${line(RATIO_LOCAL)}<span title="Positives per negative among rows near this score">Local ratio r(s)${w ? ` (window of ${w} rows)` : ''}</span></span>` +
+    `<span>${line(RATIO_RUN, true)}<span title="TP / FP for every row at or above the threshold">Running ratio TP/FP</span></span>`;
+  document.getElementById('ratio-window-wrap').hidden = state.mode !== 'data';
+}
+ratioWindowInput.addEventListener('input', () => {
+  if (state.mode !== 'data' || !dataset || !curves) return;
+  computeRatios();
+  drawRatioChart();
+});
+
 /* ================================================================
    Threshold strategies (tutorial Part 5)
    ================================================================ */
@@ -1241,6 +1416,7 @@ function refreshSuggestion() {
     drawDistribution();
     redrawMetricsChart();
     drawCurves();
+    drawRatioChart();
     drawCostChart();
   }
   updateStrategyPanel();
@@ -1271,6 +1447,7 @@ function renderAll() {
   drawDistribution();
   drawMetrics();
   drawCurves();
+  drawRatioChart();
   drawCostChart();
   updateStrategyPanel();
 }
@@ -1284,6 +1461,7 @@ function setThreshold(idx) {
   drawDistribution();
   redrawMetricsChart();
   drawCurves();
+  drawRatioChart();
   drawCostChart();
   updateStrategyPanel();
 }
@@ -1313,7 +1491,7 @@ bindNumber('neg-size', 'sn');
 bindNumber('pos-size', 'sp');
 
 /* ---------- Mode toggle ---------- */
-const modeButtons = document.querySelectorAll('.mode-toggle button');
+const modeButtons = document.querySelectorAll('header .mode-toggle button[data-mode]');
 function setMode(mode) {
   state.mode = mode;
   modeButtons.forEach(b => {
@@ -1332,128 +1510,150 @@ modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mod
 const POSITIVE_HINTS = new Set(['1', '1.0', 'true', 't', 'yes', 'y', 'p', 'pos', 'positive']);
 const MAX_ERRORS_SHOWN = 5;
 
-function splitRow(line, delim) {
-  return line.split(delim).map(c => c.trim().replace(/^"(.*)"$/, '$1').trim());
+// Read delimited text into records. Quoted fields may hold delimiters, doubled quotes and line breaks.
+function readRecords(text, delim) {
+  const records = [];
+  let cells = [], cell = '', quoted = false, line = 1, start = 1;
+  const endCell = () => { cells.push(cell.trim()); cell = ''; };
+  const endRecord = () => {
+    endCell();
+    if (cells.some(c => c !== '')) records.push({ cells, lineNo: start });
+    cells = [];
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else {
+        if (ch === '\n' || (ch === '\r' && text[i + 1] !== '\n')) line++;
+        cell += ch;
+      }
+    } else if (ch === '"' && cell.trim() === '') {
+      cell = ''; quoted = true;
+    } else if (ch === delim) {
+      endCell();
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      endRecord();
+      start = ++line;
+    } else {
+      cell += ch;
+    }
+  }
+  endRecord();
+  return records;
 }
 const isNum = v => v !== '' && isFinite(Number(v));
 
-// Profile one column: is every non-blank value numeric, and which distinct values appear
+// Profile one column and decide whether it can serve as the class or the score
 function profileColumn(rows, col) {
   const values = new Set();
-  let numeric = true, filled = 0;
+  let numeric = true, fractional = false, filled = 0;
   for (const r of rows) {
     const v = r[col] ?? '';
     if (v === '') continue;
     filled++;
     values.add(v);
     if (numeric && !isNum(v)) numeric = false;
+    else if (numeric && !Number.isInteger(Number(v))) fractional = true;
   }
-  return { col, numeric: numeric && filled > 0, distinct: values, filled };
+  numeric = numeric && filled > 0;
+  const n = values.size;
+  const classOk = n === 2;
+  const scoreOk = numeric && n > 2;
+  return {
+    col, numeric, fractional, distinct: values, filled, classOk, scoreOk,
+    classWhy: classOk ? '' : n === 0 ? 'empty' : n === 1 ? 'only 1 value' : `${n} values`,
+    scoreWhy: scoreOk ? '' : filled === 0 ? 'empty' : !numeric ? 'not numeric' : `only ${n} value${n === 1 ? '' : 's'}`,
+  };
 }
 
-// Find the score column (numeric, more than two values) and the class column (exactly two values)
-function detectColumns(rows, ncols) {
-  const profiles = [];
-  for (let c = 0; c < ncols; c++) profiles.push(profileColumn(rows, c));
-  const classCols = profiles.filter(p => p.distinct.size === 2);
-  const scoreCols = profiles.filter(p => p.numeric && p.distinct.size > 2);
-  return { profiles, classCols, scoreCols };
-}
+const profileAll = (rows, ncols) => Array.from({ length: ncols }, (_, c) => profileColumn(rows, c));
+const fits = ps => ps.some(p => p.classOk) && ps.some(p => p.scoreOk);
 
+// Read the file into a table of rows and column profiles. Column choice happens later.
 function parseCsv(text) {
-  const lines = text.replace(/^﻿/, '').split(/\r\n|\n|\r/);
-  const firstLine = lines.find(l => l.trim() !== '');
+  text = text.replace(/^﻿/, '');
+  const firstLine = text.split(/\r\n|\n|\r/).find(l => l.trim() !== '');
   if (!firstLine) return { errors: ['The file is empty.'] };
   const delim = firstLine.includes(',') ? ',' : firstLine.includes('\t') ? '\t' : firstLine.includes(';') ? ';' : ',';
 
-  const allRows = [];
-  lines.forEach((l, i) => {
-    if (l.trim() === '') return;
-    const cells = splitRow(l, delim);
-    while (cells.length > 2 && cells[cells.length - 1] === '') cells.pop();   // ignore trailing delimiters
-    allRows.push({ cells, lineNo: i + 1 });
-  });
-
-  // The file must have exactly two columns: one score column and one class column
-  const ncols = 2;
-  const badRows = allRows.filter(r => r.cells.length !== 2);
-  if (badRows.length) {
-    const counts = [...new Set(badRows.map(r => r.cells.length))].sort((a, b) => a - b);
-    const errors = [`The file must have exactly two columns: one numeric score column and one class column. ` +
-      `Found rows with ${counts.join(' or ')} column${counts.length === 1 && counts[0] === 1 ? '' : 's'}.`];
-    // List line numbers only when some rows are fine. Otherwise the whole file has the wrong shape.
-    if (badRows.length < allRows.length) badRows.slice(0, MAX_ERRORS_SHOWN).forEach(r => errors.push(`Line ${r.lineNo}: ${r.cells.length} column${r.cells.length === 1 ? '' : 's'}.`));
-    if (badRows.length < allRows.length && badRows.length > MAX_ERRORS_SHOWN) errors.push(`${badRows.length - MAX_ERRORS_SHOWN} more rows have the wrong number of columns.`);
-    return { errors };
-  }
+  const allRows = readRecords(text, delim);
+  // Ignore trailing delimiters, then pad short rows with blanks
+  allRows.forEach(r => { while (r.cells.length > 1 && r.cells[r.cells.length - 1] === '') r.cells.pop(); });
+  const ncols = allRows.reduce((m, r) => Math.max(m, r.cells.length), 0);
+  if (ncols < 2) return { errors: ['The file needs at least two columns: one class column and one score column.'] };
+  allRows.forEach(r => { while (r.cells.length < ncols) r.cells.push(''); });
 
   // Header is optional. Treat the first row as a header when it has any non-numeric cell
   // and the columns still qualify once that row is removed.
   const first = allRows[0].cells;
   let hasHeader = false;
   if (allRows.length > 1 && first.some(c => c !== '' && !isNum(c))) {
-    const withHeader = detectColumns(allRows.slice(1).map(r => r.cells), ncols);
-    const without = detectColumns(allRows.map(r => r.cells), ncols);
-    const fits = d => d.classCols.length >= 1 && d.scoreCols.length >= 1;
+    const withHeader = profileAll(allRows.slice(1).map(r => r.cells), ncols);
+    const without = profileAll(allRows.map(r => r.cells), ncols);
     hasHeader = fits(withHeader) || !fits(without);
   }
   const body = hasHeader ? allRows.slice(1) : allRows;
   if (!body.length) return { errors: ['The file has no data rows.'] };
-  const colName = c => hasHeader && first[c] ? `"${first[c]}"` : `column ${c + 1}`;
-  const nameList = cols => cols.map(p => colName(p.col)).join(', ');
+  const names = Array.from({ length: ncols }, (_, c) => hasHeader && first[c] ? first[c] : `Column ${c + 1}`);
+  const profiles = profileAll(body.map(r => r.cells), ncols);
 
-  const { profiles, classCols, scoreCols } = detectColumns(body.map(r => r.cells), ncols);
-
-  // Explain exactly why the file does not fit
   const errors = [];
-  if (scoreCols.length === 0 && classCols.length < 2) {
-    errors.push('No score column found. A score column holds only numbers and has more than two distinct values.');
-  } else if (scoreCols.length > 1) {
-    errors.push('Both columns look like scores. One column must hold exactly two distinct class values.');
-  }
-  if (classCols.length === 0 && scoreCols.length < 2) {
-    const one = profiles.filter(p => p.distinct.size === 1);
-    errors.push('No class column found. A class column holds exactly two distinct values, such as yes/no or 1/0.' +
-      (one.length ? ` ${nameList(one)} has only one value.` : ''));
-  } else if (classCols.length > 1) {
-    errors.push('Both columns have exactly two values. The score column needs more than two distinct numbers.');
-  }
+  if (!profiles.some(p => p.classOk)) errors.push('No column qualifies as the class. A class column holds exactly two distinct values, such as yes/no or 1/0.');
+  if (!profiles.some(p => p.scoreOk)) errors.push('No column qualifies as the score. A score column holds only numbers and has more than two distinct values.');
   if (errors.length) return { errors };
 
-  const scoreCol = scoreCols[0].col, classCol = classCols[0].col;
+  // Default picks: a column whose name fits the role, otherwise the first that qualifies.
+  // For the score, prefer columns with fractional values over integer columns such as IDs.
+  const pick = (ok, nameRe, rank) => {
+    const cands = profiles.filter(ok);
+    return (cands.find(p => nameRe.test(names[p.col])) || cands.find(rank || (() => true)) || cands[0]).col;
+  };
+  const classCol = pick(p => p.classOk, /class|label|target|actual|outcome/i);
+  const scoreCol = pick(p => p.scoreOk, /score|prob|pred|logit/i, p => p.fractional);
 
-  // Every row needs a class and a score
-  const byLabel = new Map([...classCols[0].distinct].map(v => [v, []]));
-  let errorCount = 0;
-  const rowErrors = [];
+  return { table: { body, names, profiles, classCol, scoreCol } };
+}
+
+// Split the chosen columns into scores per class and pick a default positive class
+function buildDataset(table, keepPositive) {
+  const { body, classCol, scoreCol, profiles } = table;
+  const byLabel = new Map([...profiles[classCol].distinct].map(v => [v, []]));
+  // Skip rows that lack a class or a score. Load the rest and report what was skipped.
+  // Track the lines that lack a class and the lines that lack a score. A row can be in both.
+  const missing = { class: [], score: [] };
+  let skipped = 0;
   for (const { cells, lineNo } of body) {
-    const cls = cells[classCol] ?? '', raw = cells[scoreCol] ?? '';
-    if (cls === '' || raw === '') {
-      errorCount++;
-      if (rowErrors.length < MAX_ERRORS_SHOWN) rowErrors.push(`Line ${lineNo}: missing ${cls === '' ? 'class' : 'score'} value.`);
-      continue;
-    }
+    const cls = cells[classCol], raw = cells[scoreCol];
+    if (cls === '') missing.class.push(lineNo);
+    if (raw === '') missing.score.push(lineNo);
+    if (cls === '' || raw === '') { skipped++; continue; }
     byLabel.get(cls).push(Number(raw));
   }
-  if (errorCount > MAX_ERRORS_SHOWN) rowErrors.push(`${errorCount - MAX_ERRORS_SHOWN} more rows have errors.`);
-  if (errorCount) return { errors: rowErrors };
+
+  // Each class still needs at least one row with a score
+  const emptyClasses = [...byLabel].filter(([, v]) => !v.length).map(([l]) => l);
+  if (emptyClasses.length) {
+    return { errors: emptyClasses.map(l => `No rows with class "${l}" have a score.`) };
+  }
 
   const labels = [...byLabel.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   labels.forEach(l => byLabel.get(l).sort((a, b) => a - b));
 
   // Default positive class: a value that reads as positive, otherwise the class with the higher mean score
-  const hinted = labels.filter(l => POSITIVE_HINTS.has(l.toLowerCase()));
-  let positive;
-  if (hinted.length === 1) positive = hinted[0];
-  else {
-    const mean = l => byLabel.get(l).reduce((s, v) => s + v, 0) / byLabel.get(l).length;
-    positive = mean(labels[1]) >= mean(labels[0]) ? labels[1] : labels[0];
+  let positive = labels.includes(keepPositive) ? keepPositive : null;
+  if (!positive) {
+    const hinted = labels.filter(l => POSITIVE_HINTS.has(l.toLowerCase()));
+    if (hinted.length === 1) positive = hinted[0];
+    else {
+      const mean = l => byLabel.get(l).reduce((s, v) => s + v, 0) / byLabel.get(l).length;
+      positive = mean(labels[1]) >= mean(labels[0]) ? labels[1] : labels[0];
+    }
   }
-
-  return {
-    labels, byLabel, positive,
-    scoreName: colName(scoreCol), className: colName(classCol),
-  };
+  return { labels, byLabel, positive, skipped, missing };
 }
 
 const statusEl = document.getElementById('data-status');
@@ -1463,6 +1663,7 @@ function showStatus(html, kind) {
 }
 const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+let upload = null;       // { name, table, errors } for the loaded file
 // Point pos/neg at the scores for the chosen positive class
 function applyPositive(label) {
   dataset.positive = label;
@@ -1471,21 +1672,80 @@ function applyPositive(label) {
   dataset.neg = dataset.byLabel.get(dataset.negative);
 }
 
+// Rebuild the dataset from the current column choices
+function selectColumns(keepPositive) {
+  const t = upload.table;
+  const result = buildDataset(t, keepPositive);
+  upload.errors = result.errors || null;
+  upload.skipped = result.skipped || 0;
+  upload.missing = result.missing || { class: [], score: [] };
+  if (result.errors) dataset = null;
+  else {
+    dataset = { name: upload.name, labels: result.labels, byLabel: result.byLabel,
+                scoreName: t.names[t.scoreCol], className: t.names[t.classCol] };
+    applyPositive(result.positive);
+  }
+  renderDataStatus();
+  renderAll();
+}
+
+function columnSelect(id, role) {
+  const t = upload.table;
+  const chosen = role === 'class' ? t.classCol : t.scoreCol;
+  const opts = t.profiles.map(p => {
+    const ok = role === 'class' ? p.classOk : p.scoreOk;
+    const why = role === 'class' ? p.classWhy : p.scoreWhy;
+    const label = escapeHtml(t.names[p.col]) + (ok ? '' : ` (${why})`);
+    return `<option value="${p.col}"${ok ? '' : ' disabled'}${p.col === chosen ? ' selected' : ''}>${label}</option>`;
+  }).join('');
+  return `<div><label for="${id}">${role === 'class' ? 'Class column' : 'Score column'}</label><select id="${id}">${opts}</select></div>`;
+}
+
 function renderDataStatus() {
   const d = dataset;
-  const toggle = d.labels.map(l =>
-    `<button type="button" data-label="${escapeHtml(l)}" class="${l === d.positive ? 'active' : ''}" aria-pressed="${l === d.positive}">${escapeHtml(l)}</button>`
-  ).join('');
-  showStatus(
-    `Loaded <span class="file">${escapeHtml(d.name)}</span>` +
-    `<p class="hint">Score column: ${escapeHtml(d.scoreName)}. Class column: ${escapeHtml(d.className)}.</p>` +
-    `<div class="control-head positive-row" style="margin-top:10px"><span>Positive class</span>` +
-    `<div class="mode-toggle" id="positive-toggle" role="group" aria-label="Positive class">${toggle}</div></div>` +
-    `<div class="summary">` +
-    `<div><b>${d.pos.length + d.neg.length}</b><span>Rows</span></div>` +
-    `<div><b>${d.pos.length}</b><span>Positive (${escapeHtml(d.positive)})</span></div>` +
-    `<div><b>${d.neg.length}</b><span>Negative (${escapeHtml(d.negative)})</span></div>` +
-    `</div>`, 'ok');
+  let html = `Loaded <span class="file">${escapeHtml(upload.name)}</span>` +
+    `<div class="column-picker">${columnSelect('class-col', 'class')}${columnSelect('score-col', 'score')}</div>` +
+    `<p class="hint">Greyed-out columns do not qualify. A class column needs exactly two values. A score column needs more than two distinct numbers.</p>`;
+  if (upload.errors) {
+    html += `<div class="status error"><b>These columns could not be loaded.</b><ul>` +
+      upload.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + '</ul></div>';
+  } else {
+    if (upload.skipped) {
+      const total = upload.skipped + d.pos.length + d.neg.length;
+      const box = (lines, col, role) => {
+        if (!lines.length) return '';
+        const more = lines.length > MAX_ERRORS_SHOWN ? ` and ${lines.length - MAX_ERRORS_SHOWN} more` : '';
+        return `<div class="status warning"><b>${lines.length} row${lines.length === 1 ? '' : 's'} missing a ${role} value</b> ` +
+          `in <span class="file">${escapeHtml(col)}</span>.` +
+          `<p>Line${lines.length === 1 ? '' : 's'} ${lines.slice(0, MAX_ERRORS_SHOWN).join(', ')}${more}.</p></div>`;
+      };
+      html += box(upload.missing.class, d.className, 'class') + box(upload.missing.score, d.scoreName, 'score') +
+        `<p class="hint">Left out ${upload.skipped} row${upload.skipped === 1 ? '' : 's'} missing a class or score value. ` +
+        `The charts use ${total - upload.skipped} of ${total} rows.</p>`;
+    }
+    const toggle = d.labels.map(l =>
+      `<button type="button" data-label="${escapeHtml(l)}" class="${l === d.positive ? 'active' : ''}" aria-pressed="${l === d.positive}">${escapeHtml(l)}</button>`
+    ).join('');
+    html += `<div class="control-head positive-row" style="margin-top:10px"><span>Positive class</span>` +
+      `<div class="mode-toggle" id="positive-toggle" role="group" aria-label="Positive class">${toggle}</div></div>` +
+      `<div class="summary">` +
+      `<div><b>${d.pos.length + d.neg.length}</b><span>Rows</span></div>` +
+      `<div><b>${d.pos.length}</b><span>Positive (${escapeHtml(d.positive)})</span></div>` +
+      `<div><b>${d.neg.length}</b><span>Negative (${escapeHtml(d.negative)})</span></div>` +
+      `</div>`;
+  }
+  showStatus(html, 'ok');
+
+  document.getElementById('class-col').addEventListener('change', e => {
+    upload.table.classCol = Number(e.target.value);
+    selectColumns(null);
+    document.getElementById('class-col').focus();
+  });
+  document.getElementById('score-col').addEventListener('change', e => {
+    upload.table.scoreCol = Number(e.target.value);
+    selectColumns(dataset ? dataset.positive : null);
+    document.getElementById('score-col').focus();
+  });
   statusEl.querySelectorAll('#positive-toggle button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.label === dataset.positive) return;
     applyPositive(b.dataset.label);
@@ -1504,11 +1764,8 @@ function loadFile(file) {
         result.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + '</ul>', 'error');
       return;
     }
-    dataset = { name: file.name, labels: result.labels, byLabel: result.byLabel,
-                scoreName: result.scoreName, className: result.className };
-    applyPositive(result.positive);
-    renderDataStatus();
-    renderAll();
+    upload = { name: file.name, table: result.table, errors: null };
+    selectColumns(null);
   };
   reader.onerror = () => showStatus(`<b>${escapeHtml(file.name)} could not be read.</b>`, 'error');
   reader.readAsText(file);
@@ -1617,7 +1874,7 @@ function nearLine(a, e) {
 }
 
 let drag = null, frame = 0;
-['plot-distributions', 'plot-metrics', 'plot-cost'].forEach(id => {
+['plot-distributions', 'plot-metrics', 'plot-ratio', 'plot-cost'].forEach(id => {
   const gd = document.getElementById(id);
   gd.classList.add('draggable');
 
@@ -1716,6 +1973,20 @@ bindHover('plot-metrics', (el, lx, ly) => {
   return `<b>Threshold : ${fmtT(X[best])}</b><div>${plain(c.xTitle)} : ${c.x[best].toFixed(2)}</div><div>${plain(c.yTitle)} : ${c.y[best].toFixed(2)}</div>`;
 }));
 
+// Ratio chart: both ratios and the counts behind them at the threshold under the pointer
+bindHover('plot-ratio', (el, lx, ly) => {
+  const g = el._geo;
+  if (!hasResults() || !curves || !inPlotLocal(g, lx, ly)) return '';
+  const i = toIndex(g.x0 + (lx - g.m.l) / g.pw * (g.x1 - g.x0));
+  const r = curves.ratioLocal[i], u = curves.ratioRun[i];
+  const yOf = v => (v === Infinity ? g.m.t : v > 0 ? g.sy(Math.log10(v)) : NaN);
+  if (![r, u].some(v => Math.abs(yOf(v) - ly) <= 12)) return '';
+  const tp = Math.round(curves.tp[i]), fp = Math.round(curves.fp[i]);
+  return `<b>Threshold : ${fmtT(X[i])}</b>` +
+    `<div><span class="sw" style="background:${RATIO_LOCAL}"></span>Local ratio r(s) : ${fmtRatio(r)}</div>` +
+    `<div><span class="sw" style="background:${RATIO_RUN}"></span>Running ratio TP/FP : ${fmtRatio(u)} (${tp} / ${fp})</div>`;
+});
+
 // Cost chart: threshold and total cost, when the pointer is near the line
 bindHover('plot-cost', (el, lx, ly) => {
   const g = el._geo;
@@ -1748,6 +2019,43 @@ tabButtons.forEach((t, k) => {
     if (step) selectTab(tabButtons[(k + step + tabButtons.length) % tabButtons.length].dataset.tab, true);
   });
 });
+/* ---------- Fold panels ---------- */
+function setFolded(card, folded) {
+  card.classList.toggle('folded', folded);
+  card.querySelectorAll('.fold-btn').forEach(b => {
+    const label = b.getAttribute('aria-label').replace(/^(Collapse|Expand) /, '');
+    b.setAttribute('aria-expanded', String(!folded));
+    b.setAttribute('aria-label', (folded ? 'Expand ' : 'Collapse ') + label);
+    b.title = b.getAttribute('aria-label');
+  });
+  try { localStorage.setItem('fold-' + card.id, folded ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+}
+document.querySelectorAll('.fold-btn').forEach(b => b.addEventListener('click', () => {
+  const card = document.getElementById(b.dataset.fold);
+  setFolded(card, !card.classList.contains('folded'));
+}));
+['inputs-card', 'controls-card'].forEach(id => {
+  try { if (localStorage.getItem('fold-' + id) === '1') setFolded(document.getElementById(id), true); } catch (e) { /* storage unavailable */ }
+});
+// Picking a tab opens a folded panel
+tabButtons.forEach(t => t.addEventListener('click', () => setFolded(document.getElementById('controls-card'), false)));
+
+/* ---------- Metrics card: metrics chart or positives-per-negative chart ---------- */
+const VIEW_TITLES = { metrics: 'Metrics by threshold', ratio: 'Positives per negative' };
+function setMetricsView(view) {
+  document.querySelectorAll('#metrics-view button').forEach(b => {
+    const on = b.dataset.view === view;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  document.querySelectorAll('.metrics-view').forEach(v => { v.hidden = v.dataset.view !== view; });
+  document.getElementById('metrics-title').textContent = VIEW_TITLES[view];
+  hideTips();
+  try { localStorage.setItem('cm-metrics-view-v1', view); } catch (e) { /* storage unavailable */ }
+}
+document.querySelectorAll('#metrics-view button').forEach(b => b.addEventListener('click', () => setMetricsView(b.dataset.view)));
+try { const v = localStorage.getItem('cm-metrics-view-v1'); if (VIEW_TITLES[v]) setMetricsView(v); } catch (e) { /* storage unavailable */ }
+
 try { const t = localStorage.getItem('cm-tab-v1'); if (tabButtons.some(b => b.dataset.tab === t)) selectTab(t); } catch (e) { /* storage unavailable */ }
 
 })();
